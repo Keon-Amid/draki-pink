@@ -1,7 +1,7 @@
 // The steering brain: recent look results in, one cue out. Pure and deterministic, so it's unit tested
 // (src/lib/steer.test.ts). Rules keep guidance "slow and sure": a single missed or odd frame never flips the cue.
 
-import type { LookResult, Nearness } from './types.ts';
+import type { LookResult, Nearness, Obstacle } from './types.ts';
 
 export type Direction = 'left' | 'slight_left' | 'ahead' | 'slight_right' | 'right';
 
@@ -9,7 +9,7 @@ export type Direction = 'left' | 'slight_left' | 'ahead' | 'slight_right' | 'rig
 export type CueState = 'search' | 'hold' | 'guide' | 'arrived';
 
 /** Which vibration pattern to play (src/lib/feedback.ts). */
-export type Haptic = 'search' | 'hold' | 'left' | 'right' | 'ahead' | 'arrived';
+export type Haptic = 'search' | 'hold' | 'left' | 'right' | 'ahead' | 'arrived' | 'careful';
 
 export type Cue = {
   state: CueState;
@@ -18,6 +18,8 @@ export type Cue = {
   /** Spoken only when it differs from the previous cue's words; null means stay quiet. */
   say: string | null;
   haptic: Haptic;
+  /** Set when something is in the way: the words become a warning and the haptic 'careful'. */
+  obstacle: Obstacle | null;
   /** The words for this situation, spoken or not; used to tell whether anything changed. */
   words: string;
 };
@@ -31,6 +33,20 @@ export const MISSES_TO_SEARCH = 2;
 /** "reach" readings in a row (while roughly ahead) before we say "reach out". 3, because looks overlap and two can
  * land within half a second. */
 export const REACH_TO_ARRIVE = 3;
+/** Looks in a row that must report something in the way before we warn, so one odd frame never cries wolf. */
+export const OBSTACLE_TO_WARN = 2;
+
+/** The obstacle to warn about: the newest one, if the last OBSTACLE_TO_WARN looks all report one. */
+export function obstacleIn(history: LookResult[]): Obstacle | null {
+  const last = history.slice(-OBSTACLE_TO_WARN);
+  if (last.length < OBSTACLE_TO_WARN || !last.every((l) => l.obstacle)) return null;
+  return last[last.length - 1].obstacle ?? null;
+}
+
+function warning(o: Obstacle): string {
+  if (o.side === 'center') return `Careful, ${o.what} ahead, step around it`;
+  return `Careful, ${o.what} on your ${o.side}`;
+}
 
 const ORDER: Direction[] = ['left', 'slight_left', 'ahead', 'slight_right', 'right'];
 
@@ -81,7 +97,15 @@ function center(look: LookResult): number | null {
  * @param prev the cue we gave last time, or null at the start
  */
 export function steer(history: LookResult[], prev: Cue | null): Cue {
-  const finish = (c: Omit<Cue, 'say'>): Cue => ({ ...c, say: prev && prev.words === c.words ? null : c.words });
+  const obstacle = obstacleIn(history);
+  const finish = (base: Omit<Cue, 'say' | 'obstacle'>): Cue => {
+    // Something in the way outranks steering, except once they can reach the target.
+    const c: Omit<Cue, 'say'> =
+      obstacle && base.state !== 'arrived'
+        ? { ...base, obstacle, haptic: 'careful', words: warning(obstacle) }
+        : { ...base, obstacle: null };
+    return { ...c, say: prev && prev.words === c.words ? null : c.words };
+  };
 
   let misses = 0;
   for (let i = history.length - 1; i >= 0 && !history[i].found; i--) misses++;

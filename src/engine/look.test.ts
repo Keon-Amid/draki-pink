@@ -50,3 +50,11 @@ test('a doubtful sighting counts as not seen', () => {
   assert.equal(r.found, false);
   assert.equal(parseLook('{"found":true,"side":"left","near":"mid","confidence":0.6}', 'm', 1).found, true);
 });
+
+test('an obstacle is read even when the target is not found; junk obstacles are dropped', () => {
+  const r = parseLook('{"found": false, "obstacle": {"what": "chair", "side": "left"}}', 'm', 1);
+  assert.deepEqual(r.obstacle, { what: 'chair', side: 'left' });
+  assert.equal(parseLook('{"found": false, "obstacle": {"what": "", "side": "left"}}', 'm', 1).obstacle, null);
+  assert.equal(parseLook('{"found": false, "obstacle": "yes"}', 'm', 1).obstacle, null);
+  assert.equal(parseLook('{"found": false, "obstacle": {"what": "bag", "side": "up"}}', 'm', 1).obstacle?.side, 'center');
+});

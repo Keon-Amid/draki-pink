@@ -1,7 +1,7 @@
 // Shapes shared by the app (edan) and the server (keon). See CONTRACT.md "Interfaces".
 // Changing a shape bumps its version in CONTRACT.md in the same push.
 
-// ---- look.result@1: POST /api/look ----
+// ---- look.result@2: POST /api/look ----
 
 export type LookRequest = {
   /** JPEG, base64 without a data: prefix, long side at most 768 px. */
@@ -14,6 +14,9 @@ export type LookRequest = {
 export type Box = { x: number; y: number; w: number; h: number };
 
 export type Nearness = "far" | "mid" | "near" | "reach";
+
+/** Something within about two steps the person could walk into or trip on (not the target). */
+export type Obstacle = { what: string; side: "left" | "center" | "right" };
 
 export type LookResult = {
   found: boolean;
@@ -29,6 +32,8 @@ export type LookResult = {
   model: string;
   /** Server-measured time for this look, in milliseconds. */
   ms: number;
+  /** look.result@2: in the way within about two steps, or null. Optional, so older servers still fit. */
+  obstacle?: Obstacle | null;
 };
 
 // ---- ask.target@1: POST /api/transcribe ----

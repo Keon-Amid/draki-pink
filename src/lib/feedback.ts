@@ -17,7 +17,7 @@ async function taps(count: number, style: Haptics.ImpactFeedbackStyle) {
 }
 
 /** left: two quick light taps · right: three quick light taps · ahead: one medium tap · search: a selection tick ·
- * hold: one soft tap · arrived: the success notification. */
+ * hold: one soft tap · arrived: the success notification · careful: the warning notification (something in the way). */
 export async function playHaptic(haptic: Haptic): Promise<void> {
   try {
     switch (haptic) {
@@ -33,6 +33,8 @@ export async function playHaptic(haptic: Haptic): Promise<void> {
         return await taps(1, Haptics.ImpactFeedbackStyle.Soft);
       case 'arrived':
         return await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      case 'careful':
+        return await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
     }
   } catch {
     // No haptics on this device (web, simulator): guidance still speaks.

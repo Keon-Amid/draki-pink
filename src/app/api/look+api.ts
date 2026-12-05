@@ -1,4 +1,4 @@
-// POST /api/look (look.result@1): one camera frame and a target in, where it is out. Every call through TrustedRouter.
+// POST /api/look (look.result@2): one camera frame and a target in, where it is out. Every call through TrustedRouter.
 
 import { lookPrompt, parseLook } from '@/engine/look';
 import type { ApiError, LookRequest, LookResult } from '@/lib/types';

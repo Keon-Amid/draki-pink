@@ -93,7 +93,7 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
       void playHaptic(cue.haptic);
       if (say) {
         speak(cue.words);
-        lastSpoken = { state: cue.state, direction: cue.direction, near: cue.near, at: Date.now() };
+        lastSpoken = { state: cue.state, direction: cue.direction, near: cue.near, at: Date.now(), obstacle: !!cue.obstacle };
       }
       if (arrived) run.current++;
     };

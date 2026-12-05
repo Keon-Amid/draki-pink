@@ -1,6 +1,6 @@
-// One look (look.result@1): the prompt for a camera frame and the parsing of the model's answer. No network here.
+// One look (look.result@2): the prompt for a camera frame and the parsing of the model's answer. No network here.
 
-import type { Box, LookResult, Nearness } from '../lib/types.ts';
+import type { Box, LookResult, Nearness, Obstacle } from '../lib/types.ts';
 
 /** Vision models are weak at exact positions (OpenAI's own docs), so we ask for coarse answers and a rough box. */
 export function lookPrompt(target: string): string {
@@ -15,8 +15,12 @@ export function lookPrompt(target: string): string {
     ' "near": "far" | "mid" | "near" | "reach"  (reach = within arm\'s length; near = 1-2 steps; mid = 3-5 steps; far = more),',
     ' "size_m": typical real height of this kind of object in meters (door 2.0, chair 0.9, water bottle 0.25, keys 0.08),',
     ' "confidence": 0-1,',
-    ' "label": short description of what you see, e.g. "blue water bottle on the table"}',
-    'If it is not visible: {"found": false, "side": null, "box": null, "near": null, "confidence": 0-1, "label": what is in view}.',
+    ' "label": short description of what you see, e.g. "blue water bottle on the table",',
+    ' "obstacle": null or {"what": one or two words, "side": "left" | "center" | "right"}}',
+    `obstacle: something on the floor in their walking path within about 2 steps that they would bump into or trip on`,
+    `(chair, box, bag, step, person, closed door, wall right in front). Not "${target}" itself, not what it sits on, not`,
+    'things off to the sides or far away. When unsure, null.',
+    'If it is not visible: same JSON with "found": false, "side": null, "box": null, "near": null, and "label": what is in view.',
   ].join('\n');
 }
 
@@ -45,6 +49,16 @@ const SIDE_X: Record<string, number> = { left: 1 / 6, center: 1 / 2, right: 5 / 
 const clamp01 = (n: unknown, fallback: number) =>
   typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
 
+const OBSTACLE_SIDES = ['left', 'center', 'right'] as const;
+
+function parseObstacle(o: unknown): Obstacle | null {
+  if (!o || typeof o !== 'object') return null;
+  const { what, side } = o as Record<string, unknown>;
+  if (typeof what !== 'string' || !what.trim()) return null;
+  const s = OBSTACLE_SIDES.find((x) => x === side) ?? 'center';
+  return { what: what.trim().slice(0, 30), side: s };
+}
+
 /** Turns the model's text into a LookResult. Never throws: bad answers become "not found". */
 export function parseLook(raw: string, model: string, ms: number): LookResult {
   let j: Record<string, unknown> = {};
@@ -57,7 +71,8 @@ export function parseLook(raw: string, model: string, ms: number): LookResult {
 
   const label = typeof j.label === 'string' ? j.label.slice(0, 120) : '';
   const confidence = clamp01(j.confidence, 0.5);
-  if (j.found !== true || confidence < MIN_CONFIDENCE) return { found: false, box: null, near: null, confidence, label, model, ms };
+  const obstacle = parseObstacle(j.obstacle);
+  if (j.found !== true || confidence < MIN_CONFIDENCE) return { found: false, box: null, near: null, confidence, label, model, ms, obstacle };
 
   let near: Nearness = NEARS.includes(j.near as Nearness) ? (j.near as Nearness) : 'mid';
   const side = typeof j.side === 'string' ? SIDE_X[j.side] : undefined;
@@ -76,9 +91,9 @@ export function parseLook(raw: string, model: string, ms: number): LookResult {
       box = { x: Math.min(1 - w, Math.max(0, side - w / 2)), y: box?.y ?? 0.4, w, h: box?.h ?? 0.2 };
     }
   }
-  if (!box) return { found: false, box: null, near: null, confidence, label, model, ms };
+  if (!box) return { found: false, box: null, near: null, confidence, label, model, ms, obstacle };
   // Geometry beats the model's guess at distance when the whole object is in view.
   const m = typeof j.size_m === 'number' ? metersFrom(j.size_m, box) : null;
   if (m !== null) near = nearnessFor(m);
-  return { found: true, box, near, confidence, label, model, ms };
+  return { found: true, box, near, confidence, label, model, ms, obstacle };
 }

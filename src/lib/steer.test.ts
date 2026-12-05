@@ -90,3 +90,17 @@ test('say is null when the words did not change', () => {
   assert.equal(cues[2].say, null);
   assert.equal(cues[2].words, 'Left');
 });
+
+test('something in the way: warn only after two looks agree, never over arrival', () => {
+  const chair = { what: 'chair', side: 'center' as const };
+  const cues = run([seen(0.5), { ...seen(0.5), obstacle: chair }, { ...seen(0.5), obstacle: chair }, seen(0.5)]);
+  assert.equal(cues[1].obstacle, null);
+  assert.equal(cues[2].words, 'Careful, chair ahead, step around it');
+  assert.equal(cues[2].haptic, 'careful');
+  assert.equal(cues[3].obstacle, null);
+  const box = { what: 'box', side: 'left' as const };
+  assert.equal(run([{ ...miss, obstacle: box }, { ...miss, obstacle: box }])[1].words, 'Careful, box on your left');
+  const reach = run([1, 2, 3].map(() => ({ ...seen(0.5, 'reach'), obstacle: chair })));
+  assert.equal(reach[2].state, 'arrived');
+  assert.equal(reach[2].obstacle, null);
+});

@@ -53,11 +53,13 @@ same push, then `agentchat contract "look.result@2: <the change>"`. Commits say 
 Types live in `src/lib/types.ts`. edan's app runs on mocks of these shapes first (searching, found left, ahead,
 within reach), so screens and the steering feel don't wait for the server.
 
-### look.result@1: api → app
+### look.result@2: api → app
 
 - **Call:** `POST /api/look`, body `LookRequest` (`image`: JPEG base64, long side at most 768 px; `target`: string)
 - **Output:** `LookResult`: `found`, `box` (x, y, w, h as 0..1 fractions of the frame, or null), `near`
-  (`"far" | "mid" | "near" | "reach"` or null), `confidence` 0..1, `label`, `model`, `ms` (server-measured)
+  (`"far" | "mid" | "near" | "reach"` or null), `confidence` 0..1, `label`, `model`, `ms` (server-measured),
+  `obstacle` (optional: `{ what, side: "left" | "center" | "right" }` or null, something in the walking path within
+  about 2 steps; @2 added it)
 - **Check:** `npx tsc --noEmit --ignoreConfig --strict --skipLibCheck src/lib/types.ts`
 
 ### ask.target@1: api → app

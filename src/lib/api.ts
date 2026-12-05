@@ -1,4 +1,4 @@
-// Client for keon's HTTP API (CONTRACT.md: look.result@1, ask.target@1, read.label@1, api.errors@1).
+// Client for keon's HTTP API (CONTRACT.md: look.result@2, ask.target@1, read.label@1, api.errors@1).
 
 import type { ApiError, AskRequest, AskResult, LookRequest, LookResult, ReadRequest, ReadResult } from './types.ts';
 

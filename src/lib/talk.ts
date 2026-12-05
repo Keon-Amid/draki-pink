@@ -5,7 +5,7 @@
 import type { Cue } from './steer.ts';
 import type { Nearness } from './types.ts';
 
-export type Spoken = Pick<Cue, 'state' | 'direction' | 'near'> & { at: number };
+export type Spoken = Pick<Cue, 'state' | 'direction' | 'near'> & { at: number; obstacle?: boolean };
 
 /** Never two utterances closer than this (arrival excepted). */
 export const MIN_GAP_MS = 1800;
@@ -24,9 +24,12 @@ const RANK: Record<Nearness, number> = { far: 0, mid: 1, near: 2, reach: 3 };
  */
 export function shouldSay(cue: Cue, prevCue: Cue | null, last: Spoken | null, now: number): boolean {
   if (cue.state === 'arrived') return last?.state !== 'arrived';
+  // Something in the way: said at once (cutting off other speech), then repeated while it stays.
+  if (cue.obstacle) return !last?.obstacle || (last.at <= now && now - last.at >= REPEAT_MS);
   if (cue.state === 'hold') return false; // a single missed frame: vibration only
   const gap = last ? now - last.at : Infinity;
   if (gap < MIN_GAP_MS) return false;
+  if (last?.obstacle) return true; // the way is clear again: say where to go
 
   if (cue.state === 'search') return last?.state !== 'search' || gap >= REPEAT_MS;
 

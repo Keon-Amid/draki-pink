@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { Cue } from './steer.ts';
-import { shouldSay, type Spoken } from './talk.ts';
+import { MIN_GAP_MS, REPEAT_MS, shouldSay, type Spoken } from './talk.ts';
 
 const cue = (state: Cue['state'], direction: Cue['direction'] = null, near: Cue['near'] = null): Cue => ({
   state,
@@ -10,6 +10,7 @@ const cue = (state: Cue['state'], direction: Cue['direction'] = null, near: Cue[
   near,
   say: null,
   haptic: 'ahead',
+  obstacle: null,
   words: 'x',
 });
 const spoken = (c: Cue, at: number): Spoken => ({ state: c.state, direction: c.direction, near: c.near, at });
@@ -47,4 +48,16 @@ test('getting closer is said, but not right after other speech', () => {
   assert.equal(shouldSay(near, far, spoken(far, 0), 2000), false);
   assert.equal(shouldSay(near, far, spoken(far, 0), 3200), true);
   assert.equal(shouldSay(far, near, spoken(near, 0), 3200), false);
+});
+
+test('something in the way is said at once, not repeated soon, and clearing it speaks the next step', () => {
+  const careful: Cue = { ...cue('guide', 'ahead', 'mid'), obstacle: { what: 'chair', side: 'center' }, haptic: 'careful' };
+  const before = spoken(cue('guide', 'ahead', 'mid'), 0);
+  assert.equal(shouldSay(careful, null, before, 500), true);
+  const warned: Spoken = { ...spoken(careful, 500), obstacle: true };
+  assert.equal(shouldSay(careful, careful, warned, 500 + REPEAT_MS - 1), false);
+  assert.equal(shouldSay(careful, careful, warned, 500 + REPEAT_MS), true);
+  const clear = cue('guide', 'ahead', 'mid');
+  assert.equal(shouldSay(clear, careful, warned, 500 + MIN_GAP_MS - 1), false);
+  assert.equal(shouldSay(clear, careful, warned, 500 + MIN_GAP_MS), true);
 });
