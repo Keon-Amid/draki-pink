@@ -44,3 +44,9 @@ test('distance from object size: a 2 m door filling 40% of the frame is ~4 m awa
   const r = parseLook('{"found":true,"side":"center","box":{"x":0.45,"y":0.4,"w":0.1,"h":0.05},"near":"reach","size_m":0.25}', 'm', 1);
   assert.equal(r.near, 'far');
 });
+
+test('a doubtful sighting counts as not seen', () => {
+  const r = parseLook('{"found":true,"side":"left","box":{"x":0.1,"y":0.4,"w":0.1,"h":0.2},"near":"mid","confidence":0.3}', 'm', 1);
+  assert.equal(r.found, false);
+  assert.equal(parseLook('{"found":true,"side":"left","near":"mid","confidence":0.6}', 'm', 1).found, true);
+});

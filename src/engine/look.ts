@@ -21,6 +21,8 @@ export function lookPrompt(target: string): string {
 }
 
 const NEARS: Nearness[] = ['far', 'mid', 'near', 'reach'];
+/** A sighting the model itself doubts is treated as not seen, so a guess never steers someone across a room. */
+export const MIN_CONFIDENCE = 0.45;
 
 /** tan(half the vertical field of view) of an iPhone main camera held upright (~65 degrees top to bottom). */
 export const TAN_HALF_VFOV = 0.637;
@@ -55,7 +57,7 @@ export function parseLook(raw: string, model: string, ms: number): LookResult {
 
   const label = typeof j.label === 'string' ? j.label.slice(0, 120) : '';
   const confidence = clamp01(j.confidence, 0.5);
-  if (j.found !== true) return { found: false, box: null, near: null, confidence, label, model, ms };
+  if (j.found !== true || confidence < MIN_CONFIDENCE) return { found: false, box: null, near: null, confidence, label, model, ms };
 
   let near: Nearness = NEARS.includes(j.near as Nearness) ? (j.near as Nearness) : 'mid';
   const side = typeof j.side === 'string' ? SIDE_X[j.side] : undefined;

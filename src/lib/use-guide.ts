@@ -28,6 +28,8 @@ export type GuideState = {
 /** Takes a camera frame as base64 JPEG, or null if the camera isn't ready. */
 export type CaptureFrame = () => Promise<string | null>;
 
+/** After the opening line starts, only arrival may interrupt it for this long (plus talk.ts MIN_GAP_MS). */
+const INTRO_QUIET_MS = 2500;
 const TROUBLE = 'Having trouble seeing, hold still';
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -62,14 +64,15 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
     const id = ++run.current;
     const history: LookResult[] = [];
     let prev: Cue | null = null;
-    let lastSpoken: Spoken | null = null;
+    // The opening instruction takes a few seconds to say; count it as recent speech so the first cues don't cut it off.
+    let lastSpoken: Spoken | null = { state: 'search', direction: null, near: null, at: Date.now() + INTRO_QUIET_MS };
     let sent = 0; // frames sent so far (also the mock step)
     let used = -1; // newest frame whose answer has been used
     let inFlight = 0;
     let troubleSpoken = false;
     let captureFails = 0;
     setState({ phase: 'guiding', target, last: null, cue: null, secondsPerLook: null, mock: USE_MOCK_LOOK, error: null });
-    speak(`Looking for ${target}. Hold the phone up at chest height and turn slowly. Tap the screen any time to hear where it is.`);
+    speak(`Looking for ${target}. Phone up at chest height, turn slowly. Tap to hear where it is.`);
 
     const apply = (n: number, result: LookResult, began: number) => {
       if (run.current !== id || n <= used) return; // stopped, or a newer frame already answered
