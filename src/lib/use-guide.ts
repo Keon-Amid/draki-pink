@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { look, USE_MOCK_LOOK } from './api.ts';
 import { playHaptic, speak, stopSpeaking } from './feedback.ts';
-import { CAPTURE_FAILS_TO_SPEAK, HISTORY_SIZE, LOOK_EVERY_MS, LOOKS_IN_FLIGHT } from './feel.ts';
+import { ARRIVE_HOLD_MS, CAPTURE_FAILS_TO_SPEAK, HISTORY_SIZE, LOOK_EVERY_MS, LOOKS_IN_FLIGHT } from './feel.ts';
 import { mockLookAsync } from './mock-look.ts';
 import { steer, type Cue } from './steer.ts';
 import { shouldSay, type Spoken } from './talk.ts';
@@ -71,6 +71,7 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
     let inFlight = 0;
     let troubleSpoken = false;
     let captureFails = 0;
+    let reachedAt: number | null = null; // when "reach out now" was first given, while it still holds
     setState({ phase: 'guiding', target, last: null, cue: null, secondsPerLook: null, mock: USE_MOCK_LOOK, error: null });
     speak(`Looking for ${target}. Phone up at chest height, turn slowly. Tap to hear where it is.`);
 
@@ -83,7 +84,10 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
       const cue = steer(history, prev);
       const say = shouldSay(cue, prev, lastSpoken, Date.now());
       prev = cue;
-      const arrived = cue.state === 'arrived';
+      // "Reach out now" keeps guiding (camera on) for ARRIVE_HOLD_MS; only then is it found and the loop stops.
+      if (cue.state === 'arrived') reachedAt ??= Date.now();
+      else reachedAt = null;
+      const arrived = reachedAt !== null && Date.now() - reachedAt >= ARRIVE_HOLD_MS;
       const seconds = (Date.now() - began) / 1000;
       setState((s) => ({ ...s, phase: arrived ? 'arrived' : 'guiding', last: result, cue, secondsPerLook: seconds, error: null }));
       void playHaptic(cue.haptic);

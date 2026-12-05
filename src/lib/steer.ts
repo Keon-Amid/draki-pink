@@ -28,8 +28,9 @@ export const ZONES = { left: 0.3, slightLeft: 0.43, slightRight: 0.57, right: 0.
 export const HYSTERESIS = 0.04;
 /** Misses in a row before "hold still" becomes "search". */
 export const MISSES_TO_SEARCH = 2;
-/** "reach" readings in a row (while roughly ahead) before we say "reach out". */
-export const REACH_TO_ARRIVE = 2;
+/** "reach" readings in a row (while roughly ahead) before we say "reach out". 3, because looks overlap and two can
+ * land within half a second. */
+export const REACH_TO_ARRIVE = 3;
 
 const ORDER: Direction[] = ['left', 'slight_left', 'ahead', 'slight_right', 'right'];
 

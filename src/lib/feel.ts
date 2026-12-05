@@ -17,3 +17,6 @@ export const FRAME_QUALITY = 0.5;
 export const PICTURE_SIZES = ['1920x1080', 'High', '1280x720'];
 /** Failed photos in a row before Scout says it has trouble seeing (the camera restarts briefly on open). */
 export const CAPTURE_FAILS_TO_SPEAK = 3;
+/** After "reach out now", keep the camera and guidance going this long before the screen says "Got it", so the person
+ * has time to reach (moving away again cancels it). */
+export const ARRIVE_HOLD_MS = 4000;

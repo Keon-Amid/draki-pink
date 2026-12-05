@@ -67,12 +67,13 @@ test('hysteresis: a center just past the edge keeps the previous direction', () 
   assert.equal(cues[2].direction, 'slight_left');
 });
 
-test('arrived only after two reach readings in a row, roughly ahead', () => {
-  const cues = run([seen(0.5, 'near'), seen(0.5, 'reach'), seen(0.5, 'reach')]);
+test('arrived only after three reach readings in a row, roughly ahead', () => {
+  const cues = run([seen(0.5, 'near'), seen(0.5, 'reach'), seen(0.5, 'reach'), seen(0.5, 'reach')]);
   assert.equal(cues[1].state, 'guide');
-  assert.equal(cues[2].state, 'arrived');
-  assert.equal(cues[2].haptic, 'arrived');
-  assert.equal(cues[2].say, 'Reach out now');
+  assert.equal(cues[2].state, 'guide');
+  assert.equal(cues[3].state, 'arrived');
+  assert.equal(cues[3].haptic, 'arrived');
+  assert.equal(cues[3].say, 'Reach out now');
 
   const offToSide = run([seen(0.1, 'reach'), seen(0.1, 'reach'), seen(0.1, 'reach')]);
   assert.equal(offToSide[2].state, 'guide');

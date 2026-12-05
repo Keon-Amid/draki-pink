@@ -35,7 +35,7 @@ export function metersFrom(sizeM: number, box: Box): number | null {
 }
 
 export function nearnessFor(meters: number): Nearness {
-  if (meters < 0.8) return 'reach';
+  if (meters < 0.65) return 'reach'; // an arm's length
   if (meters < 1.6) return 'near';
   if (meters < 3.5) return 'mid';
   return 'far';
