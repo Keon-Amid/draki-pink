@@ -38,7 +38,12 @@ async function fetchClip(words: string, clip: Clip): Promise<boolean> {
     const file = new File(Paths.cache, nameFor(words));
     if (!file.exists) {
       if (Date.now() < pausedUntil) return false;
-      const res = await fetch(`${BASE}/api/speak?text=${encodeURIComponent(words)}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      // AbortSignal.timeout doesn't exist in React Native (it threw, so every phrase fell back to the phone voice).
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), FETCH_TIMEOUT_MS);
+      const res = await fetch(`${BASE}/api/speak?text=${encodeURIComponent(words)}`, { signal: abort.signal }).finally(() =>
+        clearTimeout(timer),
+      );
       if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('audio/')) throw new Error(`HTTP ${res.status}`);
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (bytes.length < 200) throw new Error('empty audio');
