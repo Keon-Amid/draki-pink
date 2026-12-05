@@ -4,7 +4,9 @@ v3, Dec 4, Draki Pink Hackathon. Direction: Edan's plan (an assistant you summon
 
 ## In one line
 
-Blush helps you talk to someone you like, in the moment: open it inside iMessage like stickers or GIFs, say what you want to get across, and it gives you a few ways to say it, in your style, built on what it remembers about them.
+Blush is a social secretary in your iMessage: it remembers everyone you talk to and what's going on in their lives, and helps you say the right thing to each of them, in your own voice, starting with the hardest texts of all: the ones to someone you like.
+
+Build it broad, demo it sharp: memory and suggestions work for anyone you text; the demo leads with someone you like. Draki remembers; Blush helps you reply.
 
 ## The problem
 

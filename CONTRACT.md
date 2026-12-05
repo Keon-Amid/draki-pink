@@ -4,7 +4,7 @@ The humans write this together in hour 0. Agents read it and code to it. Any cha
 
 ## What we're building
 
-Blush helps you talk to someone you like, in the moment. Open it inside iMessage like stickers, say what you want to get across, and it gives three ways to say it: each a named approach (Callback, Playful tease, …), worded in your style, built on what Blush remembers about that person. The one you tap drops into the message box. Help fades as you get better.
+Blush is a social secretary in your iMessage: it remembers everyone you talk to and what's going on in their lives, and helps you say the right thing to each of them, in your own voice, starting with the hardest texts of all: the ones to someone you like. Open it inside iMessage like stickers, say what you want to get across, and it gives three ways to say it: each a named approach (Callback, Playful tease, …), worded in your style, built on what Blush remembers about that person. The one you tap drops into the message box. Help fades as you get better.
 
 ## The demo (3 minutes)
 
