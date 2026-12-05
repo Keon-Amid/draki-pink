@@ -1,65 +1,85 @@
-// Scout's human voice: phrases spoken by the server's text-to-speech (/api/speak), kept ready on the phone so the
-// common cues play instantly. When a phrase isn't ready in time, the caller falls back to the phone's own voice.
+// Scout's human voice: phrases spoken by the server's text to speech (/api/speak), saved on the phone and kept
+// ready so the common cues play at once. A cue never waits for it: if a phrase isn't ready right now, the caller
+// uses the phone's own voice and the phrase is fetched for next time.
 
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { File, Paths } from 'expo-file-system';
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? '';
-/** Off without a server address (the audio player needs a full URL) or with EXPO_PUBLIC_HUMAN_VOICE=0. */
+/** Off without a server address or with EXPO_PUBLIC_HUMAN_VOICE=0. */
 export const HUMAN_VOICE = BASE !== '' && process.env.EXPO_PUBLIC_HUMAN_VOICE !== '0';
 
-/** How long a phrase may take to get ready before the phone's own voice says it. */
-const READY_MS = 900;
-/** After this many phrases in a row fail to load, stop trying for a while (server down, no signal). */
-const FAILS_TO_PAUSE = 2;
+/** Bump when the voice or its style changes on the server, so old saved phrases aren't reused. */
+const VERSION = 'v1';
+/** After this many phrases in a row fail to fetch, stop fetching for a while (no route, server down, no signal). */
+const FAILS_TO_PAUSE = 3;
 const PAUSE_MS = 45_000;
+const FETCH_TIMEOUT_MS = 8000;
+const MAX_CLIPS = 60;
 
-const players = new Map<string, AudioPlayer>();
+type Clip = { player: AudioPlayer | null; ready: Promise<boolean> };
+const clips = new Map<string, Clip>();
 let current: AudioPlayer | null = null;
 let fails = 0;
 let pausedUntil = 0;
 let turn = 0;
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Is the server's voice there? Checked once (and again after a failure), so a server without /api/speak never
- * delays a single cue: until this says yes, the phone's own voice is used at once. */
-let serverHasVoice = false;
-let checkedAt = 0;
-async function checkServer(): Promise<void> {
-  if (serverHasVoice || Date.now() - checkedAt < 60_000) return;
-  checkedAt = Date.now();
+function nameFor(words: string): string {
+  let h = 5381;
+  for (let i = 0; i < words.length; i++) h = ((h * 33) ^ words.charCodeAt(i)) >>> 0;
+  return `scout-voice-${VERSION}-${h.toString(16)}-${words.length}.mp3`;
+}
+
+/** The saved phrase if there is one, else fetch it from the server and save it. False when it can't be had. */
+async function fetchClip(words: string, clip: Clip): Promise<boolean> {
   try {
-    const res = await fetch(`${BASE}/api/speak?text=${encodeURIComponent('Okay')}`, { signal: AbortSignal.timeout(6000) });
-    serverHasVoice = res.ok && (res.headers.get('content-type') ?? '').startsWith('audio/');
+    const file = new File(Paths.cache, nameFor(words));
+    if (!file.exists) {
+      if (Date.now() < pausedUntil) return false;
+      const res = await fetch(`${BASE}/api/speak?text=${encodeURIComponent(words)}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      if (!res.ok || !(res.headers.get('content-type') ?? '').startsWith('audio/')) throw new Error(`HTTP ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length < 200) throw new Error('empty audio');
+      file.create({ overwrite: true });
+      file.write(bytes);
+    }
+    clip.player = createAudioPlayer({ uri: file.uri });
+    fails = 0;
+    return true;
   } catch {
-    serverHasVoice = false;
+    if (++fails >= FAILS_TO_PAUSE) {
+      pausedUntil = Date.now() + PAUSE_MS;
+      fails = 0;
+    }
+    clips.delete(words); // try again another time
+    return false;
   }
 }
 
-function playerFor(words: string): AudioPlayer | null {
-  let p = players.get(words);
-  if (!p) {
+function clipFor(words: string): Clip {
+  const have = clips.get(words);
+  if (have) return have;
+  const clip: Clip = { player: null, ready: Promise.resolve(false) };
+  clips.set(words, clip);
+  clip.ready = fetchClip(words, clip);
+  if (clips.size > MAX_CLIPS) {
+    const oldest = clips.keys().next().value as string;
     try {
-      p = createAudioPlayer({ uri: `${BASE}/api/speak?text=${encodeURIComponent(words)}` });
+      clips.get(oldest)?.player?.remove();
     } catch {
-      return null;
+      // already gone
     }
-    if (players.size > 120) {
-      const [oldest, old] = players.entries().next().value as [string, AudioPlayer];
-      old.remove();
-      players.delete(oldest);
-    }
-    players.set(words, p);
+    clips.delete(oldest);
   }
-  return p;
+  return clip;
 }
 
-/** Get phrases ready ahead of time (the fixed cues), so the first time they're needed they play at once. */
+/** Get phrases ready ahead of time, so the first time they're needed they play at once. */
 export function warm(phrases: string[]): void {
   if (!HUMAN_VOICE) return;
-  void checkServer().then(() => {
-    if (serverHasVoice) for (const words of phrases) playerFor(words);
-  });
+  for (const words of phrases) if (words.length <= 240) clipFor(words);
 }
 
 export function stopHuman(): void {
@@ -72,27 +92,23 @@ export function stopHuman(): void {
   current = null;
 }
 
-/** Says the words in the human voice. Resolves false when it couldn't in time: say them another way. */
-export async function sayHuman(words: string): Promise<boolean> {
+/**
+ * Says the words in the human voice. Resolves false when it can't right now: say them another way.
+ * @param waitMs how long this line may wait for its audio. 0 (cues and warnings) never waits.
+ */
+export async function sayHuman(words: string, waitMs = 0): Promise<boolean> {
   stopHuman();
-  if (!HUMAN_VOICE || Date.now() < pausedUntil) return false;
-  if (!serverHasVoice) {
-    void checkServer();
-    return false;
-  }
   const mine = turn;
-  const p = playerFor(words);
-  if (!p) return false;
-  const began = Date.now();
-  while (!p.isLoaded && Date.now() - began < READY_MS) await wait(40);
+  if (!HUMAN_VOICE || words.length > 240) return false;
+  const clip = clipFor(words);
+  const deadline = Date.now() + waitMs;
+  if (waitMs > 0) await Promise.race([clip.ready, wait(waitMs)]);
+  while (clip.player && !clip.player.isLoaded && Date.now() < deadline) await wait(30);
   if (mine !== turn) return true; // something newer is being said; stay quiet
-  if (!p.isLoaded) {
-    if (++fails >= FAILS_TO_PAUSE) pausedUntil = Date.now() + PAUSE_MS;
-    return false;
-  }
-  fails = 0;
+  const p = clip.player;
+  if (!p || !p.isLoaded) return false;
   try {
-    await p.seekTo(0);
+    await Promise.race([p.seekTo(0), wait(200)]);
     if (mine !== turn) return true;
     p.play();
     current = p;

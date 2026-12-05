@@ -12,6 +12,7 @@ import { FRAME_QUALITY, PICTURE_SIZES } from '@/lib/feel';
 import type { Direction } from '@/lib/steer';
 import type { LookResult, Nearness } from '@/lib/types';
 import { speak } from '@/lib/feedback';
+import { warm } from '@/lib/human-voice';
 import { MEMORY_ON, ago, recall, remember, type Sighting } from '@/lib/memory';
 import { useGuide } from '@/lib/use-guide';
 import { pink } from '@/theme/colors';
@@ -119,12 +120,21 @@ export default function GuideScreen() {
   }, [memoryLine, stillSearching]);
 
   // Every step out loud: once it's found, say what to do next (after the arrival cue has been heard).
+  const foundLine = `You found the ${target}. Tap the screen when you have it, and I'll be ready for the next thing.`;
+  const lookingLine = `Still looking for ${target}. Turn slowly.`;
+  // Fetch the human voice for the lines this screen will say, before they're needed.
+  useEffect(() => {
+    warm([foundLine, lookingLine]);
+  }, [foundLine, lookingLine]);
+  useEffect(() => {
+    if (memoryLine) warm([`${memoryLine}. Keep turning slowly.`]);
+  }, [memoryLine]);
   const arrivedNow = state.phase === 'arrived';
   useEffect(() => {
     if (!arrivedNow) return;
-    const t = setTimeout(() => speak(`You found the ${target}. Tap the screen when you have it, and I'll be ready for the next thing.`), 2600);
+    const t = setTimeout(() => speak(foundLine), 2600);
     return () => clearTimeout(t);
-  }, [arrivedNow, target]);
+  }, [arrivedNow, foundLine]);
 
   // No camera yet: say so, so a blind person isn't left with a silent screen.
   const needsCamera = permission !== null && !permission.granted;
@@ -196,7 +206,7 @@ export default function GuideScreen() {
     <Pressable
       style={{ flex: 1, backgroundColor: pink.ink }}
       onMagicTap={leave}
-      onPress={() => speak(searching ? `Still looking for ${target}. ${memoryLine ? `${memoryLine}. ` : ''}Turn slowly.` : cueText)}
+      onPress={() => speak(searching ? (memoryLine ? `Still looking for ${target}. ${memoryLine}. Turn slowly.` : lookingLine) : cueText)}
       accessibilityLabel={`Guiding to ${target}. Tap to hear where it is.`}>
       {depthAvailable ? (
         <ScoutDepthView ref={depthCam} style={StyleSheet.absoluteFill} />

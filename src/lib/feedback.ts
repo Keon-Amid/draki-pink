@@ -62,15 +62,18 @@ function bestVoice(): Promise<string | undefined> {
   return Promise.race([voiceLookup, wait(300).then(() => undefined)]);
 }
 
-/** Speaks words, cutting off whatever was still being said. */
 let speakTurn = 0;
-/** Speaks words, cutting off whatever was still being said. Scout's human voice (human-voice.ts) when the phrase is
- * ready in time; otherwise the phone's own best voice, so guidance is never late or silent. */
-export function speak(words: string): void {
+/**
+ * Speaks words, cutting off whatever was still being said. Scout's human voice (human-voice.ts) when the phrase is
+ * ready; otherwise the phone's own best voice, so guidance is never late or silent.
+ * @param waitForVoiceMs how long this line may wait for the human voice. Leave at 0 for cues and warnings (they must
+ *   never be late); a greeting or an opening line can afford a moment.
+ */
+export function speak(words: string, waitForVoiceMs = 0): void {
   const mine = ++speakTurn;
   Speech.stop();
   void (playbackReady ?? setPlaybackAudio())
-    .then(() => sayHuman(words))
+    .then(() => sayHuman(words, waitForVoiceMs))
     .then(async (said) => {
       if (said || mine !== speakTurn) return;
       const voice = await bestVoice();

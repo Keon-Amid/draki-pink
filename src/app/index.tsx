@@ -10,6 +10,7 @@ import { ScoutLogo } from '@/components/scout-logo';
 import { speak } from '@/lib/feedback';
 import { warm } from '@/lib/human-voice';
 import { FIXED_PHRASES } from '@/lib/steer';
+import { openingLine } from '@/lib/use-guide';
 import { useVoiceAsk } from '@/lib/voice-ask';
 import { pink } from '@/theme/colors';
 
@@ -26,7 +27,9 @@ export default function HomeScreen() {
 
   const go = (what: string) => {
     const t = what.trim();
-    if (t) router.push({ pathname: '/guide', params: { target: t } });
+    if (!t) return;
+    warm([openingLine(t)]); // fetch the opening line's voice while the camera screen opens
+    router.push({ pathname: '/guide', params: { target: t } });
   };
 
   // Hold to ask: a hold records your voice; a short tap repeats the last target.
@@ -39,7 +42,7 @@ export default function HomeScreen() {
   // Scout speaks first, every time Home opens: no need to find a button (edan).
   useFocusEffect(
     useCallback(() => {
-      speak(GREETING);
+      speak(GREETING, 1800); // the first thing a person hears: worth a moment's wait for the human voice
     }, []),
   );
   const onPressIn = () => {

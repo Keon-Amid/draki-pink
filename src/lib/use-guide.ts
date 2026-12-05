@@ -31,6 +31,10 @@ export type CaptureFrame = () => Promise<string | null>;
 /** After the opening line starts, only arrival may interrupt it for this long (plus talk.ts MIN_GAP_MS). */
 const INTRO_QUIET_MS = 2500;
 const TROUBLE = 'Having trouble seeing, hold still';
+/** The opening line may wait this long for Scout's human voice (it starts that much later at worst). */
+const INTRO_VOICE_WAIT_MS = 700;
+/** What Scout says when guiding starts. Exported so the voice can be fetched as soon as the target is known. */
+export const openingLine = (target: string) => `Looking for ${target}. Phone up at chest height, turn slowly. Tap to hear where it is.`;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Optional: improve a look result on the phone before steering (e.g. LiDAR distance replaces the guessed nearness). */
@@ -73,7 +77,7 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
     let captureFails = 0;
     let reachedAt: number | null = null; // when "reach out now" was first given, while it still holds
     setState({ phase: 'guiding', target, last: null, cue: null, secondsPerLook: null, mock: USE_MOCK_LOOK, error: null });
-    speak(`Looking for ${target}. Phone up at chest height, turn slowly. Tap to hear where it is.`);
+    speak(openingLine(target), INTRO_VOICE_WAIT_MS);
 
     const apply = (n: number, result: LookResult, began: number) => {
       if (run.current !== id || n <= used) return; // stopped, or a newer frame already answered
