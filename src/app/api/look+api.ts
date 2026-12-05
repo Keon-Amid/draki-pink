@@ -8,7 +8,10 @@ const OPENAI = 'https://api.openai.com/v1';
 /** TrustedRouter models, fastest first; the next is tried when one fails. The eval decides the order. */
 const MODELS = (process.env.LOOK_MODELS ?? 'openai/gpt-5.4-mini,openai/gpt-5.4-nano').split(',').map((m) => m.trim());
 /** Last resort so the demo never goes blind: OpenAI directly (reported as "direct:<model>"). */
-const DIRECT_MODEL = process.env.LOOK_DIRECT_MODEL ?? 'gpt-5.4-nano';
+const DIRECT_MODEL = process.env.LOOK_DIRECT_MODEL ?? 'gpt-5.4-mini';
+/** A route that just failed (no credits, no route) is skipped for this long, so looks don't pay for the failure. */
+const SKIP_FAILED_MS = 60_000;
+const skipUntil = new Map<string, number>();
 const TIMEOUT_MS = Number(process.env.LOOK_TIMEOUT_MS ?? 6000);
 
 const fail = (status: number, error: string) => Response.json({ error } satisfies ApiError, { status });
@@ -58,12 +61,14 @@ export async function POST(req: Request): Promise<Response> {
   const routes: [string, string, string, string][] = MODELS.map((m) => [ROUTER, m, key, m]);
   const openaiKey = process.env.OPENAI_API_KEY;
   if (openaiKey) routes.push([OPENAI, DIRECT_MODEL, openaiKey, `direct:${DIRECT_MODEL}`]);
-  for (const [base, model, apiKey, name] of routes) {
+  const live = routes.filter(([, , , name]) => (skipUntil.get(name) ?? 0) < Date.now());
+  for (const [base, model, apiKey, name] of live.length ? live : routes) {
     try {
       const raw = await ask(base, model, apiKey, image, body.target.trim());
       return Response.json(parseLook(raw, name, Date.now() - started) satisfies LookResult);
     } catch (e) {
       errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+      skipUntil.set(name, Date.now() + SKIP_FAILED_MS);
     }
   }
   return fail(502, `look failed: ${errors.join('; ')}`);

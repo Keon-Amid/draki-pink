@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { look, USE_MOCK_LOOK } from './api.ts';
 import { playHaptic, speak, stopSpeaking } from './feedback.ts';
-import { HISTORY_SIZE, LOOK_EVERY_MS, LOOKS_IN_FLIGHT } from './feel.ts';
+import { CAPTURE_FAILS_TO_SPEAK, HISTORY_SIZE, LOOK_EVERY_MS, LOOKS_IN_FLIGHT } from './feel.ts';
 import { mockLookAsync } from './mock-look.ts';
 import { steer, type Cue } from './steer.ts';
 import { shouldSay, type Spoken } from './talk.ts';
@@ -67,6 +67,7 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
     let used = -1; // newest frame whose answer has been used
     let inFlight = 0;
     let troubleSpoken = false;
+    let captureFails = 0;
     setState({ phase: 'guiding', target, last: null, cue: null, secondsPerLook: null, mock: USE_MOCK_LOOK, error: null });
     speak(`Looking for ${target}. Move slowly.`);
 
@@ -105,8 +106,17 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
             inFlight++;
             mockLookAsync(n).then((r) => apply(n, r, began), fail).finally(() => inFlight--);
           } else {
-            const image = await captureRef.current(); // one frame at a time; the camera can't take two at once
-            if (!image) throw new Error('camera not ready');
+            // One frame at a time; the camera can't take two at once. The camera is often not ready for the first
+            // second (and restarts when the photo size is set), so a few failed photos are retried quietly.
+            const image = await captureRef.current().catch(() => null);
+            if (!image) {
+              if (++captureFails < CAPTURE_FAILS_TO_SPEAK) {
+                await wait(300);
+                continue;
+              }
+              throw new Error('camera not ready');
+            }
+            captureFails = 0;
             inFlight++;
             look({ image, target })
               .then((r) => (refineRef.current ? refineRef.current(r) : r))

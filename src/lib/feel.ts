@@ -12,5 +12,8 @@ export const TAP_GAP_MS = 120;
 export const SPEECH_RATE = 0.9;
 /** Camera frame: JPEG quality 0..1 (small frames upload faster). */
 export const FRAME_QUALITY = 0.5;
-/** Camera photo size, smallest first that the phone offers (the model only needs ~512 px). */
-export const PICTURE_SIZES = ['640x480', 'vga640x480', 'Low', 'Medium', '1280x720'];
+/** Camera photo size, first one the phone offers. 16:9 so the live picture still fills the screen (a 4:3 size
+ * shrinks it on iPhone); the model only needs ~512 px, so 1080p at FRAME_QUALITY stays a small upload. */
+export const PICTURE_SIZES = ['1920x1080', 'High', '1280x720'];
+/** Failed photos in a row before Scout says it has trouble seeing (the camera restarts briefly on open). */
+export const CAPTURE_FAILS_TO_SPEAK = 3;
