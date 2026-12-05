@@ -12,6 +12,7 @@ import { FRAME_QUALITY, PICTURE_SIZES } from '@/lib/feel';
 import type { Direction } from '@/lib/steer';
 import type { LookResult, Nearness } from '@/lib/types';
 import { speak } from '@/lib/feedback';
+import { MEMORY_ON, ago, recall, remember, type Sighting } from '@/lib/memory';
 import { useGuide } from '@/lib/use-guide';
 import { pink } from '@/theme/colors';
 
@@ -68,6 +69,32 @@ export default function GuideScreen() {
     stop();
     router.back();
   };
+
+  // Scout's memory on Boat: ask where this thing was last seen, and tell it about every real sighting.
+  const [memory, setMemory] = useState<Sighting | null>(null);
+  useEffect(() => {
+    setMemory(null);
+    void recall(target).then(setMemory);
+  }, [target]);
+  const rememberedAt = useRef(0);
+  const last = state.last;
+  useEffect(() => {
+    if (state.mock || !last?.found || last.confidence < 0.5 || Date.now() - rememberedAt.current < 3000) return;
+    rememberedAt.current = Date.now();
+    remember(target, last.label, last.near, meters);
+  }, [last, state.mock, target, meters]);
+  const memoryLine = memory?.label ? `Last seen ${ago(memory.ageSeconds ?? 0)}: ${memory.label}` : null;
+  // Still searching after a few seconds: say where it was last time, once.
+  const stillSearching = state.phase === 'guiding' && (!state.cue || state.cue.state === 'search');
+  const hinted = useRef(false);
+  useEffect(() => {
+    if (!memoryLine || !stillSearching || hinted.current) return;
+    const t = setTimeout(() => {
+      hinted.current = true;
+      speak(`${memoryLine}. Keep turning slowly.`);
+    }, 6000);
+    return () => clearTimeout(t);
+  }, [memoryLine, stillSearching]);
 
   // Every step out loud: once it's found, say what to do next (after the arrival cue has been heard).
   const arrivedNow = state.phase === 'arrived';
@@ -127,6 +154,12 @@ export default function GuideScreen() {
               {state.last.label}
             </Text>
           )}
+          {MEMORY_ON && !state.mock && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+              <SymbolView name="checkmark.circle.fill" size={16} tintColor={pink.plum} />
+              <Text style={{ color: pink.plum, fontSize: 14, fontWeight: '600' }}>Scout will remember where this is</Text>
+            </View>
+          )}
         </View>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <StickerButton label="Find again" tone="mist" onPress={() => start(target)} style={{ flex: 1 }} />
@@ -141,7 +174,7 @@ export default function GuideScreen() {
     <Pressable
       style={{ flex: 1, backgroundColor: pink.ink }}
       onMagicTap={leave}
-      onPress={() => speak(searching ? `Still looking for ${target}. Turn slowly.` : cueText)}
+      onPress={() => speak(searching ? `Still looking for ${target}. ${memoryLine ? `${memoryLine}. ` : ''}Turn slowly.` : cueText)}
       accessibilityLabel={`Guiding to ${target}. Tap to hear where it is.`}>
       {depthAvailable ? (
         <ScoutDepthView ref={depthCam} style={StyleSheet.absoluteFill} />
@@ -200,6 +233,14 @@ export default function GuideScreen() {
               {cueText}
             </Text>
           </View>
+          {memoryLine && searching && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <SymbolView name="clock.arrow.circlepath" size={16} tintColor={pink.plum} weight="semibold" />
+              <Text style={{ flex: 1, color: pink.plum, fontSize: 14, fontWeight: '600' }} numberOfLines={2}>
+                {memoryLine}
+              </Text>
+            </View>
+          )}
         </Surface>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

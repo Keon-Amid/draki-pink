@@ -9,6 +9,8 @@ test('find requests give the thing', () => {
   assert.equal(parseTarget('Take me to the exit please'), 'exit');
   assert.equal(parseTarget('Hey Guide, look for a chair'), 'chair');
   assert.equal(parseTarget('Where are my keys'), 'keys');
+  assert.equal(parseTarget('Where did I leave my keys?'), 'keys');
+  assert.equal(parseTarget('where did I put the water bottle'), 'water bottle');
 });
 
 test('a short answer is the target itself', () => {

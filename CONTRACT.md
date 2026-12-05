@@ -41,6 +41,7 @@ the phone logic under the screens and everything the phone calls.**
 | `src/app/api/` | edan | The HTTP API below; keys stay on the server; every model call through TrustedRouter |
 | `src/engine/` | edan | Prompts, model choice and fallback, Context.dev lookup |
 | `eval/` | edan | Test photos with known object positions; writes the `eval.run` file |
+| `boat/`, `scripts/boat-deploy.sh` | keon | Scout's memory: a small server on a Boat computer that remembers what the phone saw and where |
 
 Use the same names as everyone's `AGENTCHAT_NAME`.
 
@@ -85,6 +86,14 @@ within reach), so screens and the steering feel don't wait for the server.
 - **Output:** a JSON file in `eval/runs/` per run (the check passes while there are none): `model`, `route`, `n`, `found_accuracy`, `direction_accuracy`,
   `p50_ms`, `p90_ms`, `at` (ISO time). Every number in the pitch comes from one of these files.
 - **Check:** `node -e "const fs=require('fs'),d='eval/runs';for(const f of fs.existsSync(d)?fs.readdirSync(d).filter(f=>f.endsWith('.json')):[]){const r=JSON.parse(fs.readFileSync(d+'/'+f));for(const k of ['model','route','n','found_accuracy','direction_accuracy','p50_ms','p90_ms','at'])if(!(k in r))throw new Error(f+' lacks '+k)}"`
+
+### memory.where@1: boat → app
+
+- **Call:** `POST <EXPO_PUBLIC_MEMORY_URL>/seen`, body `device`, `target`, `label`, `near`, `meters` (the app sends one for every real
+  sighting, in the background); `GET <EXPO_PUBLIC_MEMORY_URL>/where?device=&q=<thing>`. The server is `boat/memory_server.py`
+  on a Boat sandbox; `src/lib/memory.ts` is the client, and it does nothing while `EXPO_PUBLIC_MEMORY_URL` is unset.
+- **Output:** `Sighting`: `found`, and when found `target`, `label` (what the camera saw), `near`, `meters`, `ageSeconds`, `count`
+- **Check:** `node --test --experimental-strip-types src/lib/memory.test.ts`
 
 ## Check
 

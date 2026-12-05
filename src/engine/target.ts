@@ -4,7 +4,7 @@ const STOP = /^(stop|cancel|never ?mind|quit|end|done)\b/;
 
 // "find my keys", "help me find the door", "where's my phone", "take me to the exit", "look for a chair"
 const ASK =
-  /\b(?:find|locate|look for|search for|where(?:'s| is| are)|wheres|take me to|walk me to|guide me to|get me to|show me)\s+(.+)$/;
+  /\b(?:find|locate|look for|search for|where did i (?:leave|put|last see)|where(?:'s| is| are)|wheres|take me to|walk me to|guide me to|get me to|show me)\s+(.+)$/;
 
 const LEAD = /^(?:me\s+)?(?:my|the|a|an|some|our|your)\s+/;
 const TAIL = /\s+(?:please|for me|now|again|here)$/;
