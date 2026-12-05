@@ -6,6 +6,7 @@ import * as Speech from 'expo-speech';
 
 import { SPEECH_RATE, TAP_GAP_MS } from './feel.ts';
 import type { Haptic } from './steer.ts';
+import { pickVoice } from './voice-pick.ts';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -50,10 +51,22 @@ export function setPlaybackAudio(): Promise<void> {
   return playbackReady;
 }
 
+/** The best installed voice (voice-pick.ts), looked up once; undefined means the system default. Never rejects. */
+let voiceLookup: Promise<string | undefined> | null = null;
+function bestVoice(): Promise<string | undefined> {
+  voiceLookup ??= Speech.getAvailableVoicesAsync()
+    .then((voices) => pickVoice(voices))
+    .catch(() => undefined);
+  // Never hold up speech for long: if the lookup is slow, this utterance uses the default voice.
+  return Promise.race([voiceLookup, wait(300).then(() => undefined)]);
+}
+
 /** Speaks words, cutting off whatever was still being said. */
 export function speak(words: string): void {
   Speech.stop();
-  void (playbackReady ?? setPlaybackAudio()).then(() => Speech.speak(words, { rate: SPEECH_RATE, language: 'en-US' }));
+  void Promise.all([playbackReady ?? setPlaybackAudio(), bestVoice()]).then(([, voice]) =>
+    Speech.speak(words, { rate: SPEECH_RATE, language: 'en-US', ...(voice ? { voice } : {}) }),
+  );
 }
 
 export function stopSpeaking(): void {
