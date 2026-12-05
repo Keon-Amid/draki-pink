@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLook } from './look.ts';
+import { metersFrom, nearnessFor, parseLook } from './look.ts';
 
 const center = (r: ReturnType<typeof parseLook>) => (r.box ? r.box.x + r.box.w / 2 : null);
 
@@ -31,4 +31,16 @@ test('not found, junk and out-of-range values are safe', () => {
   assert.equal(r.near, 'mid');
   assert.equal(r.confidence, 1);
   assert.ok(r.box!.x <= 1 && r.box!.x + r.box!.w <= 1 && r.box!.y >= 0);
+});
+
+test('distance from object size: a 2 m door filling 40% of the frame is ~4 m away', () => {
+  const m = metersFrom(2.0, { x: 0.4, y: 0.3, w: 0.2, h: 0.4 })!;
+  assert.ok(m > 3.5 && m < 4.5, String(m));
+  assert.equal(nearnessFor(m), 'far');
+  // a 25 cm bottle filling 30% of the frame is within reach
+  assert.equal(nearnessFor(metersFrom(0.25, { x: 0.4, y: 0.3, w: 0.1, h: 0.3 })!), 'reach');
+  // cut off at the bottom edge: unknown, keep the model's guess
+  assert.equal(metersFrom(2.0, { x: 0.4, y: 0.5, w: 0.2, h: 0.5 }), null);
+  const r = parseLook('{"found":true,"side":"center","box":{"x":0.45,"y":0.4,"w":0.1,"h":0.05},"near":"reach","size_m":0.25}', 'm', 1);
+  assert.equal(r.near, 'far');
 });
