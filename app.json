@@ -40,6 +40,13 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      "expo-audio",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Blush reads a chat screenshot only when you pick one."
+        }
       ]
     ],
     "experiments": {
