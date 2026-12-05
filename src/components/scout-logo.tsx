@@ -1,18 +1,18 @@
-// Scout's mark: a guide dog in its harness. The drawing is the "dog-service" icon from Pictogrammers'
-// Material Design Icons (Apache 2.0, assets/images/scout-mark.svg), rendered in Ink at 512 px.
+// Scout's mark: a front-facing geometric dog with a steady, confident stare, in the pink family.
+// Source: assets/images/scout-mark.svg (drawn for Scout), rendered at 512 px.
 
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { pink } from '@/theme/colors';
 
-export function ScoutLogo({ size = 96, badge = true }: { size?: number; badge?: boolean }) {
+export function ScoutLogo({ size = 96, badge = false }: { size?: number; badge?: boolean }) {
   const mark = (
     <Image
       source={require('../../assets/images/scout-mark.png')}
       style={{ width: badge ? size * 0.62 : size, height: badge ? size * 0.62 : size }}
       contentFit="contain"
-      accessibilityLabel="Scout logo, a guide dog in harness"
+      accessibilityLabel="Scout logo, a pink dog"
     />
   );
   if (!badge) return mark;

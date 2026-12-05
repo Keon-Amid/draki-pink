@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="1024" height="1024">
+  <rect width="200" height="200" fill="#FFBAFF"/>
+  <!-- ears -->
+  <polygon points="54,18 38,96 88,68" fill="#2D0A2B"/>
+  <polygon points="146,18 162,96 112,68" fill="#2D0A2B"/>
+  <polygon points="57,36 49,84 79,68" fill="#C81FBF"/>
+  <polygon points="143,36 151,84 121,68" fill="#C81FBF"/>
+  <!-- head -->
+  <polygon points="84,60 116,60 150,82 160,112 142,148 120,170 100,178 80,170 58,148 40,112 50,82" fill="#2D0A2B"/>
+  <!-- facets -->
+  <polygon points="90,60 110,60 104,104 96,104" fill="#7A0F74"/>
+  <polygon points="50,82 40,112 66,114" fill="#7A0F74"/>
+  <polygon points="150,82 160,112 134,114" fill="#7A0F74"/>
+  <!-- muzzle -->
+  <polygon points="82,114 118,114 128,144 114,166 100,172 86,166 72,144" fill="#FFF2FF"/>
+  <polygon points="96,104 104,104 118,114 82,114" fill="#FFDDFF"/>
+  <!-- brows -->
+  <polygon points="58,88 90,98 88,103 60,95" fill="#F07CEB"/>
+  <polygon points="142,88 110,98 112,103 140,95" fill="#F07CEB"/>
+  <!-- eyes: narrowed, confident -->
+  <polygon points="64,101 88,106 83,113 69,111" fill="#FFBAFF"/>
+  <polygon points="136,101 112,106 117,113 131,111" fill="#FFBAFF"/>
+  <circle cx="82" cy="108.5" r="2.8" fill="#2D0A2B"/>
+  <circle cx="118" cy="108.5" r="2.8" fill="#2D0A2B"/>
+  <!-- nose -->
+  <path d="M86 128 Q100 122 114 128 Q112 140 100 144 Q88 140 86 128 Z" fill="#2D0A2B"/>
+  <!-- mouth -->
+  <path d="M100 144 L100 154 M92 158 L108 158" stroke="#2D0A2B" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>
