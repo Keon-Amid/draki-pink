@@ -11,6 +11,7 @@ import { Surface } from '@/components/surface';
 import { FRAME_QUALITY, PICTURE_SIZES } from '@/lib/feel';
 import type { Direction } from '@/lib/steer';
 import type { LookResult, Nearness } from '@/lib/types';
+import { speak } from '@/lib/feedback';
 import { useGuide } from '@/lib/use-guide';
 import { pink } from '@/theme/colors';
 
@@ -68,6 +69,20 @@ export default function GuideScreen() {
     router.back();
   };
 
+  // Every step out loud: once it's found, say what to do next (after the arrival cue has been heard).
+  const arrivedNow = state.phase === 'arrived';
+  useEffect(() => {
+    if (!arrivedNow) return;
+    const t = setTimeout(() => speak(`You found the ${target}. Tap the screen when you have it, and I'll be ready for the next thing.`), 2600);
+    return () => clearTimeout(t);
+  }, [arrivedNow, target]);
+
+  // No camera yet: say so, so a blind person isn't left with a silent screen.
+  const needsCamera = permission !== null && !permission.granted;
+  useEffect(() => {
+    if (needsCamera) speak('Scout needs the camera to find things. Tap the bottom of the screen to allow it.');
+  }, [needsCamera]);
+
   if (!permission) return <View style={{ flex: 1, backgroundColor: pink.main }} />;
 
   if (!granted) {
@@ -92,9 +107,11 @@ export default function GuideScreen() {
 
   if (arrived) {
     return (
-      <View
+      <Pressable
         style={{ flex: 1, backgroundColor: pink.main, paddingTop: insets.top, paddingBottom: insets.bottom + 16, paddingHorizontal: 24 }}
-        onMagicTap={() => start(target)}>
+        onPress={leave}
+        onMagicTap={() => start(target)}
+        accessibilityLabel={`Found the ${target}. Tap when you have it.`}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 }}>
           <View style={{ width: 132, height: 132, borderRadius: 66, backgroundColor: pink.ink, alignItems: 'center', justifyContent: 'center', boxShadow: '0 16px 36px rgba(45,10,43,0.28)' }}>
             <SymbolView name="checkmark" size={60} tintColor={pink.main} weight="bold" />
@@ -115,12 +132,17 @@ export default function GuideScreen() {
           <StickerButton label="Find again" tone="mist" onPress={() => start(target)} style={{ flex: 1 }} />
           <StickerButton label="Done" onPress={leave} style={{ flex: 1 }} />
         </View>
-      </View>
+      </Pressable>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: pink.ink }} onMagicTap={leave}>
+    // Tap anywhere: hear where it is right now. Magic tap or the round button stops.
+    <Pressable
+      style={{ flex: 1, backgroundColor: pink.ink }}
+      onMagicTap={leave}
+      onPress={() => speak(searching ? `Still looking for ${target}. Turn slowly.` : cueText)}
+      accessibilityLabel={`Guiding to ${target}. Tap to hear where it is.`}>
       {depthAvailable ? (
         <ScoutDepthView ref={depthCam} style={StyleSheet.absoluteFill} />
       ) : (
@@ -215,6 +237,6 @@ export default function GuideScreen() {
           </Pressable>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }

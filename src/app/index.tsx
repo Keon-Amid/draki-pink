@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView } from 'expo-symbols';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -11,12 +11,6 @@ import { speak } from '@/lib/feedback';
 import { useVoiceAsk } from '@/lib/voice-ask';
 import { pink } from '@/theme/colors';
 
-const QUICK: { label: string; target: string; icon: SFSymbol }[] = [
-  { label: 'Bottle', target: 'water bottle', icon: 'waterbottle.fill' },
-  { label: 'Door', target: 'door', icon: 'door.left.hand.open' },
-  { label: 'Keys', target: 'keys', icon: 'key.fill' },
-  { label: 'Chair', target: 'chair', icon: 'chair.fill' },
-];
 /** Shorter than this is a tap (use the last target); longer is a hold (listen). */
 const HOLD_MS = 400;
 const MIC = 196;
@@ -137,36 +131,6 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <View style={{ gap: 12 }}>
-        <Text style={{ color: pink.plum, fontSize: 13, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>Quick find</Text>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {QUICK.map((q) => (
-            <Pressable
-              key={q.target}
-              onPress={() => {
-                void Haptics.selectionAsync();
-                setTarget(q.target);
-                go(q.target);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`Find ${q.target}`}
-              style={({ pressed }) => ({
-                flex: 1,
-                backgroundColor: pressed ? pink.petal : pink.mist,
-                borderRadius: 20,
-                borderCurve: 'continuous',
-                paddingVertical: 16,
-                alignItems: 'center',
-                gap: 8,
-              })}>
-              <SymbolView name={q.icon} size={26} tintColor={pink.ink} />
-              <Text style={{ color: pink.ink, fontSize: 13, fontWeight: '600' }} numberOfLines={1}>
-                {q.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
     </Pressable>
   );
 }

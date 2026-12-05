@@ -69,7 +69,7 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
     let troubleSpoken = false;
     let captureFails = 0;
     setState({ phase: 'guiding', target, last: null, cue: null, secondsPerLook: null, mock: USE_MOCK_LOOK, error: null });
-    speak(`Looking for ${target}. Move slowly.`);
+    speak(`Looking for ${target}. Hold the phone up at chest height and turn slowly. Tap the screen any time to hear where it is.`);
 
     const apply = (n: number, result: LookResult, began: number) => {
       if (run.current !== id || n <= used) return; // stopped, or a newer frame already answered
