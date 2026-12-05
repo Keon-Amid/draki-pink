@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "draki-pink",
+    "name": "Blush",
     "slug": "draki-pink",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,11 +12,15 @@
       "bundleIdentifier": "com.keonedan.drakipink",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Blush listens only while you hold the mic, to hear what you want to say.",
+        "NSPhotoLibraryUsageDescription": "Blush reads a chat screenshot only when you pick one."
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FF3D8B",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -32,7 +36,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#FF3D8B",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -41,6 +45,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ef9a1006-3a00-44f8-a3f1-9d44dafdc427"
+      }
+    },
+    "owner": "edanbarrios"
   }
 }
