@@ -89,6 +89,13 @@ within reach), so screens and the steering feel don't wait for the server.
   `p50_ms`, `p90_ms`, `at` (ISO time). Every number in the pitch comes from one of these files.
 - **Check:** `node -e "const fs=require('fs'),d='eval/runs';for(const f of fs.existsSync(d)?fs.readdirSync(d).filter(f=>f.endsWith('.json')):[]){const r=JSON.parse(fs.readFileSync(d+'/'+f));for(const k of ['model','route','n','found_accuracy','direction_accuracy','p50_ms','p90_ms','at'])if(!(k in r))throw new Error(f+' lacks '+k)}"`
 
+### speak.audio@1: api → app
+
+- **Call:** `GET /api/speak?text=<up to 240 characters>` (OpenAI text to speech, a warm human voice; phrases are cached)
+- **Output:** `audio/mpeg`. Errors are `ApiError`. The app (`src/lib/human-voice.ts`) checks once that the server has it and
+  otherwise uses the phone's own voice, so a cue is never late.
+- **Check:** `npx tsc --noEmit --ignoreConfig --strict --skipLibCheck src/lib/types.ts`
+
 ### memory.where@1: boat → app
 
 - **Call:** `POST <EXPO_PUBLIC_MEMORY_URL>/seen`, body `device`, `target`, `label`, `near`, `meters` (the app sends one for every real

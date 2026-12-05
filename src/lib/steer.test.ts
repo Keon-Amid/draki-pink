@@ -26,7 +26,7 @@ test('search at the start, before anything is seen', () => {
   const empty = steer([], null);
   assert.equal(empty.state, 'search');
   assert.equal(empty.haptic, 'search');
-  assert.equal(empty.say, 'Turn slowly');
+  assert.equal(empty.say, "I don't see it yet. Turn slowly");
   const cues = run([miss, miss]);
   assert.equal(cues[1].state, 'search');
 });
@@ -73,7 +73,7 @@ test('arrived only after three reach readings in a row, roughly ahead', () => {
   assert.equal(cues[2].state, 'guide');
   assert.equal(cues[3].state, 'arrived');
   assert.equal(cues[3].haptic, 'arrived');
-  assert.equal(cues[3].say, 'Reach out now');
+  assert.equal(cues[3].say, "You're there. Reach out now");
 
   const offToSide = run([seen(0.1, 'reach'), seen(0.1, 'reach'), seen(0.1, 'reach')]);
   assert.equal(offToSide[2].state, 'guide');
@@ -85,17 +85,17 @@ test('arrived only after three reach readings in a row, roughly ahead', () => {
 
 test('say is null when the words did not change', () => {
   const cues = run([seen(0.1), seen(0.1), seen(0.1)]);
-  assert.equal(cues[0].say, 'Left');
+  assert.equal(cues[0].say, "It's on your left. Turn left");
   assert.equal(cues[1].say, null);
   assert.equal(cues[2].say, null);
-  assert.equal(cues[2].words, 'Left');
+  assert.equal(cues[2].words, "It's on your left. Turn left");
 });
 
 test('something in the way: warn only after two looks agree, never over arrival', () => {
   const chair = { what: 'chair', side: 'center' as const };
   const cues = run([seen(0.5), { ...seen(0.5), obstacle: chair }, { ...seen(0.5), obstacle: chair }, seen(0.5)]);
   assert.equal(cues[1].obstacle, null);
-  assert.equal(cues[2].words, 'Careful, chair ahead, step around it');
+  assert.equal(cues[2].words, 'Careful, chair right in front of you. Go slowly');
   assert.equal(cues[2].haptic, 'careful');
   assert.equal(cues[3].obstacle, null);
   const box = { what: 'box', side: 'left' as const };

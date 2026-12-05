@@ -18,7 +18,8 @@ export function lookPrompt(target: string): string {
     ' "label": short description of what you see, e.g. "blue water bottle on the table",',
     ' "obstacle": null or {"what": one or two words, "side": "left" | "center" | "right"}}',
     `obstacle: something on the floor in their walking path within about 2 steps that they would bump into or trip on`,
-    `(chair, box, bag, step, person, closed door, wall right in front). Not "${target}" itself, not what it sits on, not`,
+    `(chair, box, bag, table, person, closed door, wall right in front), or a change in the floor: steps or stairs going up or`,
+    `down, a curb, a ledge or a drop. Name it plainly ("stairs down", "step up", "ledge"). Not "${target}" itself, not what it sits on, not`,
     'things off to the sides or far away. When unsure, null.',
     'If it is not visible: same JSON with "found": false, "side": null, "box": null, "near": null, and "label": what is in view.',
   ].join('\n');

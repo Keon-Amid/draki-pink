@@ -44,7 +44,7 @@ export function obstacleIn(history: LookResult[]): Obstacle | null {
 }
 
 function warning(o: Obstacle): string {
-  if (o.side === 'center') return `Careful, ${o.what} ahead, step around it`;
+  if (o.side === 'center') return `Careful, ${o.what} right in front of you. Go slowly`;
   return `Careful, ${o.what} on your ${o.side}`;
 }
 
@@ -68,18 +68,18 @@ export function directionFor(cx: number, prev: Direction | null): Direction {
 }
 
 const TURN_WORDS: Record<Direction, string> = {
-  left: 'Left',
-  slight_left: 'A bit left',
-  ahead: 'Ahead',
-  slight_right: 'A bit right',
-  right: 'Right',
+  left: "It's on your left. Turn left",
+  slight_left: 'A little to your left',
+  ahead: 'Straight ahead',
+  slight_right: 'A little to your right',
+  right: "It's on your right. Turn right",
 };
 
 const NEAR_WORDS: Record<Nearness, string> = {
-  far: 'keep going',
-  mid: 'a few steps',
-  near: 'slow down',
-  reach: 'almost there',
+  far: 'keep walking',
+  mid: 'just a few more steps',
+  near: "you're close, slow down",
+  reach: "you're almost there",
 };
 
 function hapticFor(d: Direction): Haptic {
@@ -112,10 +112,10 @@ export function steer(history: LookResult[], prev: Cue | null): Cue {
   const everFound = history.some((l) => l.found);
 
   if (history.length === 0 || !everFound || misses >= MISSES_TO_SEARCH) {
-    return finish({ state: 'search', direction: null, near: null, haptic: 'search', words: 'Turn slowly' });
+    return finish({ state: 'search', direction: null, near: null, haptic: 'search', words: "I don't see it yet. Turn slowly" });
   }
   if (misses > 0) {
-    return finish({ state: 'hold', direction: prev?.direction ?? null, near: prev?.near ?? null, haptic: 'hold', words: 'Hold still' });
+    return finish({ state: 'hold', direction: prev?.direction ?? null, near: prev?.near ?? null, haptic: 'hold', words: 'Hold on, let me look' });
   }
 
   // The newest look found it. Smooth the position over the found looks among the last two.
@@ -130,9 +130,18 @@ export function steer(history: LookResult[], prev: Cue | null): Cue {
 
   if (reachRun >= REACH_TO_ARRIVE && roughlyAhead) {
     const side = direction === 'ahead' ? '' : direction === 'slight_left' ? ', slightly left' : ', slightly right';
-    return finish({ state: 'arrived', direction, near: 'reach', haptic: 'arrived', words: `Reach out now${side}` });
+    return finish({ state: 'arrived', direction, near: 'reach', haptic: 'arrived', words: `You're there. Reach out now${side}` });
   }
 
-  const words = direction === 'ahead' ? `Ahead, ${NEAR_WORDS[near]}` : TURN_WORDS[direction];
+  const words = direction === 'ahead' ? `Straight ahead, ${NEAR_WORDS[near]}` : TURN_WORDS[direction];
   return finish({ state: 'guide', direction, near, haptic: hapticFor(direction), words });
 }
+
+/** Every fixed phrase steering can say (warnings and arrivals with a side excepted), so the voice can get them ready. */
+export const FIXED_PHRASES: string[] = [
+  "I don't see it yet. Turn slowly",
+  'Hold on, let me look',
+  "You're there. Reach out now",
+  ...(['left', 'slight_left', 'slight_right', 'right'] as Direction[]).map((d) => TURN_WORDS[d]),
+  ...(['far', 'mid', 'near', 'reach'] as Nearness[]).map((n) => `Straight ahead, ${NEAR_WORDS[n]}`),
+];

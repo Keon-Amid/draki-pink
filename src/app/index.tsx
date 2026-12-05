@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScoutLogo } from '@/components/scout-logo';
 import { speak } from '@/lib/feedback';
+import { warm } from '@/lib/human-voice';
+import { FIXED_PHRASES } from '@/lib/steer';
 import { useVoiceAsk } from '@/lib/voice-ask';
 import { pink } from '@/theme/colors';
 
@@ -30,6 +32,10 @@ export default function HomeScreen() {
   // Hold to ask: a hold records your voice; a short tap repeats the last target.
   const voice = useVoiceAsk();
   const pressedAt = useRef(0);
+  // Get Scout's human voice ready for the phrases it says most.
+  useEffect(() => {
+    warm([GREETING, HOW_TO, ...FIXED_PHRASES]);
+  }, []);
   // Scout speaks first, every time Home opens: no need to find a button (edan).
   useFocusEffect(
     useCallback(() => {

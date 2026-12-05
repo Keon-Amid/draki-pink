@@ -6,6 +6,7 @@ import * as Speech from 'expo-speech';
 
 import { SPEECH_RATE, TAP_GAP_MS } from './feel.ts';
 import type { Haptic } from './steer.ts';
+import { sayHuman, stopHuman } from './human-voice.ts';
 import { pickVoice } from './voice-pick.ts';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -62,13 +63,24 @@ function bestVoice(): Promise<string | undefined> {
 }
 
 /** Speaks words, cutting off whatever was still being said. */
+let speakTurn = 0;
+/** Speaks words, cutting off whatever was still being said. Scout's human voice (human-voice.ts) when the phrase is
+ * ready in time; otherwise the phone's own best voice, so guidance is never late or silent. */
 export function speak(words: string): void {
+  const mine = ++speakTurn;
   Speech.stop();
-  void Promise.all([playbackReady ?? setPlaybackAudio(), bestVoice()]).then(([, voice]) =>
-    Speech.speak(words, { rate: SPEECH_RATE, language: 'en-US', ...(voice ? { voice } : {}) }),
-  );
+  void (playbackReady ?? setPlaybackAudio())
+    .then(() => sayHuman(words))
+    .then(async (said) => {
+      if (said || mine !== speakTurn) return;
+      const voice = await bestVoice();
+      if (mine !== speakTurn) return;
+      Speech.speak(words, { rate: SPEECH_RATE, language: 'en-US', ...(voice ? { voice } : {}) });
+    });
 }
 
 export function stopSpeaking(): void {
+  speakTurn++;
+  stopHuman();
   Speech.stop();
 }
