@@ -62,3 +62,8 @@ test('an obstacle is read even when the target is not found; junk obstacles are 
   assert.equal(parseLook('{"found": false, "obstacle": "yes"}', 'm', 1).obstacle, null);
   assert.equal(parseLook('{"found": false, "obstacle": {"what": "bag", "side": "up"}}', 'm', 1).obstacle?.side, 'center');
 });
+
+test('"center" steers straight ahead even when the rough box is a little off', () => {
+  const r = parseLook('{"found": true, "side": "center", "box": {"x": 0.5, "y": 0.4, "w": 0.1, "h": 0.2}, "near": "far", "confidence": 0.9}', 'm', 1);
+  assert.ok(r.box && Math.abs(r.box.x + r.box.w / 2 - 0.5) < 1e-9);
+});

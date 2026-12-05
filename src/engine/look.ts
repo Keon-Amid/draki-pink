@@ -95,6 +95,9 @@ export function parseLook(raw: string, model: string, ms: number): LookResult {
     if (!box || Math.abs(center - side) > 1 / 3) {
       box = { x: Math.min(1 - w, Math.max(0, side - w / 2)), y: box?.y ?? 0.4, w, h: box?.h ?? 0.2 };
     }
+    // "center" means go straight: center the box so the app says "ahead" instead of flipping left/right on a box
+    // that is only a little off (the app's ahead zone is narrow, and boxes are rough).
+    if (j.side === 'center' && box) box = { ...box, x: Math.min(1 - box.w, Math.max(0, 0.5 - box.w / 2)) };
   }
   if (!box) return { found: false, box: null, near: null, confidence, label, model, ms, obstacle };
   // Geometry beats the model's guess at distance when the whole object is in view.
