@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Blush",
+    "name": "Scout",
     "slug": "draki-pink",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/scout-icon.png",
     "scheme": "drakipink",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/scout-icon.png",
       "bundleIdentifier": "com.keonedan.drakipink",
       "config": {
         "usesNonExemptEncryption": false
@@ -21,7 +21,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FF3D8B",
+        "backgroundColor": "#FFBAFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -37,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FF3D8B",
+          "backgroundColor": "#FFBAFF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
