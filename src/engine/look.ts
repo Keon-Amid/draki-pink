@@ -1,4 +1,4 @@
-// One look (look.result@2): the prompt for a camera frame and the parsing of the model's answer. No network here.
+// One look (look.result@3): the prompt for a camera frame and the parsing of the model's answer. No network here.
 
 import type { Box, LookResult, Nearness, Obstacle } from '../lib/types.ts';
 
@@ -8,6 +8,8 @@ export function lookPrompt(target: string): string {
     `You are the eyes of a blind person who is walking toward: "${target}".`,
     'Look at this phone camera frame (held upright at chest height, pointing forward).',
     `Is "${target}" visible? Accept close matches (any door for "door", any bottle for "water bottle").`,
+    'It may be across the room and look very small, or be partly hidden behind something. Check the whole frame carefully:',
+    'tables, desks, shelves, counters, the floor and the background. A small far-away match still counts as found.',
     'Answer only with JSON:',
     '{"found": boolean,',
     ' "side": "left" | "center" | "right"  (which third of the frame its middle is in),',

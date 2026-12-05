@@ -10,10 +10,10 @@ import { StickerButton } from '@/components/sticker-button';
 import { Surface } from '@/components/surface';
 import { FRAME_QUALITY, PICTURE_SIZES } from '@/lib/feel';
 import type { Direction } from '@/lib/steer';
-import type { LookResult, Nearness } from '@/lib/types';
+import type { LookDetail, LookResult, Nearness } from '@/lib/types';
 import { speak } from '@/lib/feedback';
 import { warm } from '@/lib/human-voice';
-import { MEMORY_ON, ago, recall, remember, type Sighting } from '@/lib/memory';
+import { ago, memoryIsOn, recall, remember, type Sighting } from '@/lib/memory';
 import { useGuide } from '@/lib/use-guide';
 import { pink } from '@/theme/colors';
 
@@ -46,10 +46,14 @@ export default function GuideScreen() {
     setPictureSize(PICTURE_SIZES.find((p) => sizes.includes(p)));
   }, []);
 
+  // How closely to look. Searching, or still far: a sharp frame at full detail, because a bottle across a room is tiny.
+  // Close (a step or two away): a small frame at low detail, which is quicker and plenty.
+  const detail = useRef<LookDetail>('high');
   const capture = useCallback(async () => {
     // LiDAR iPhones with a build that has the ScoutDepth module: the ARKit camera gives frames and real distance.
     if (depthAvailable) {
-      const image = (await depthCam.current?.takeFrame(768, 0.3)) ?? null;
+      const sharp = detail.current === 'high';
+      const image = (await depthCam.current?.takeFrame(sharp ? 1280 : 768, sharp ? 0.55 : 0.5)) ?? null;
       const id = image ? await depthCam.current?.lastFrameId().catch(() => undefined) : undefined;
       if (image && id !== undefined) {
         frameIds.current.set(image, id);
@@ -80,7 +84,11 @@ export default function GuideScreen() {
     setMeters(m);
     return { ...result, near: metersToNearness(m) };
   }, []);
-  const { state, start, stop } = useGuide(capture, depthAvailable ? refine : undefined);
+  const { state, start, stop } = useGuide(capture, depthAvailable ? refine : undefined, () => detail.current);
+  const closeNow = state.cue?.state === 'guide' || state.cue?.state === 'arrived' ? state.cue.near === 'near' || state.cue.near === 'reach' : false;
+  useEffect(() => {
+    detail.current = closeNow ? 'low' : 'high';
+  }, [closeNow]);
 
   const granted = permission?.granted ?? false;
   useEffect(() => {
@@ -95,9 +103,13 @@ export default function GuideScreen() {
 
   // Scout's memory on Boat: ask where this thing was last seen, and tell it about every real sighting.
   const [memory, setMemory] = useState<Sighting | null>(null);
+  const [memoryOn, setMemoryOn] = useState(memoryIsOn());
   useEffect(() => {
     setMemory(null);
-    void recall(target).then(setMemory);
+    void recall(target).then((s) => {
+      setMemory(s);
+      setMemoryOn(memoryIsOn());
+    });
   }, [target]);
   const rememberedAt = useRef(0);
   const last = state.last;
@@ -186,7 +198,7 @@ export default function GuideScreen() {
               {state.last.label}
             </Text>
           )}
-          {MEMORY_ON && !state.mock && (
+          {memoryOn && !state.mock && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
               <SymbolView name="checkmark.circle.fill" size={16} tintColor={pink.plum} />
               <Text style={{ color: pink.plum, fontSize: 14, fontWeight: '600' }}>Scout will remember where this is</Text>

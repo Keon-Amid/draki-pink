@@ -9,7 +9,7 @@ import { ARRIVE_HOLD_MS, CAPTURE_FAILS_TO_SPEAK, HISTORY_SIZE, LOOK_EVERY_MS, LO
 import { mockLookAsync } from './mock-look.ts';
 import { steer, type Cue } from './steer.ts';
 import { shouldSay, type Spoken } from './talk.ts';
-import type { LookResult } from './types.ts';
+import type { LookDetail, LookResult } from './types.ts';
 
 export type GuidePhase = 'idle' | 'guiding' | 'arrived' | 'error';
 
@@ -40,7 +40,10 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Optional: improve a look result on the phone before steering (e.g. LiDAR distance replaces the guessed nearness). */
 export type RefineLook = (result: LookResult, image: string) => Promise<LookResult>;
 
-export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
+/** Optional: how closely the next look should be ("high" while searching or far, "low" up close). */
+export type PickDetail = () => LookDetail | undefined;
+
+export function useGuide(capture: CaptureFrame, refine?: RefineLook, pickDetail?: PickDetail) {
   const [state, setState] = useState<GuideState>({
     phase: 'idle',
     target: '',
@@ -53,10 +56,12 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
   const run = useRef(0); // bumping it cancels the running loop
   const captureRef = useRef(capture);
   const refineRef = useRef(refine);
+  const detailRef = useRef(pickDetail);
   useEffect(() => {
     captureRef.current = capture;
     refineRef.current = refine;
-  }, [capture, refine]);
+    detailRef.current = pickDetail;
+  }, [capture, refine, pickDetail]);
 
   const stop = useCallback(() => {
     run.current++;
@@ -129,7 +134,7 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
             }
             captureFails = 0;
             inFlight++;
-            look({ image, target })
+            look({ image, target, detail: detailRef.current?.() })
               .then((r) => (refineRef.current ? refineRef.current(r, image) : r))
               .then((r) => apply(n, r, began), fail)
               .finally(() => inFlight--);

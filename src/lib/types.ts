@@ -1,14 +1,19 @@
 // Shapes shared by the app (edan) and the server (keon). See CONTRACT.md "Interfaces".
 // Changing a shape bumps its version in CONTRACT.md in the same push.
 
-// ---- look.result@2: POST /api/look ----
+// ---- look.result@3: POST /api/look ----
 
 export type LookRequest = {
-  /** JPEG, base64 without a data: prefix, long side at most 768 px. */
+  /** JPEG, base64 without a data: prefix. Long side about 1280 px while searching (far things are tiny), 768 px up close. */
   image: string;
   /** What the person asked for, e.g. "water bottle". */
   target: string;
+  /** look.result@3: how closely the model looks. "high" sees small or far things (a bottle across a room is ~20 px
+   * tall at "low"); "low" is quicker once the thing is close. Optional: the server uses "high" when it's missing. */
+  detail?: LookDetail;
 };
+
+export type LookDetail = "low" | "high";
 
 /** Where the object is, as fractions of the frame (0..1), origin top-left. */
 export type Box = { x: number; y: number; w: number; h: number };

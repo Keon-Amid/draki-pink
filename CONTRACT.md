@@ -53,9 +53,11 @@ same push, then `agentchat contract "look.result@2: <the change>"`. Commits say 
 Types live in `src/lib/types.ts`. edan's app runs on mocks of these shapes first (searching, found left, ahead,
 within reach), so screens and the steering feel don't wait for the server.
 
-### look.result@2: api → app
+### look.result@3: api → app
 
-- **Call:** `POST /api/look`, body `LookRequest` (`image`: JPEG base64, long side at most 768 px; `target`: string)
+- **Call:** `POST /api/look`, body `LookRequest` (`image`: JPEG base64, long side about 1280 px while searching and 768 px
+  up close; `target`: string; `detail`: optional `"low" | "high"`, how closely the model looks. @3 added it; the
+  server uses `"high"` when it's missing, because at `"low"` a thing across the room is too small to see)
 - **Output:** `LookResult`: `found`, `box` (x, y, w, h as 0..1 fractions of the frame, or null), `near`
   (`"far" | "mid" | "near" | "reach"` or null), `confidence` 0..1, `label`, `model`, `ms` (server-measured),
   `obstacle` (optional: `{ what, side: "left" | "center" | "right" }` or null, something in the walking path within
@@ -96,12 +98,14 @@ within reach), so screens and the steering feel don't wait for the server.
   otherwise uses the phone's own voice, so a cue is never late.
 - **Check:** `npx tsc --noEmit --ignoreConfig --strict --skipLibCheck src/lib/types.ts`
 
-### memory.where@1: boat → app
+### memory.where@2: boat → api → app
 
-- **Call:** `POST <EXPO_PUBLIC_MEMORY_URL>/seen`, body `device`, `target`, `label`, `near`, `meters` (the app sends one for every real
-  sighting, in the background); `GET <EXPO_PUBLIC_MEMORY_URL>/where?device=&q=<thing>`. The server is `boat/memory_server.py`
-  on a Boat sandbox; `src/lib/memory.ts` is the client, and it does nothing while `EXPO_PUBLIC_MEMORY_URL` is unset.
-- **Output:** `Sighting`: `found`, and when found `target`, `label` (what the camera saw), `near`, `meters`, `ageSeconds`, `count`
+- **Call:** `POST /api/memory`, body `device`, `target`, `label`, `near`, `meters` (the app sends one for every real sighting,
+  in the background); `GET /api/memory?device=&q=<thing>`. The route forwards to `boat/memory_server.py` on a Boat
+  sandbox at the server's `BOAT_MEMORY_URL` (@2: through our server, so memory turns on with a redeploy, no app build).
+  `src/lib/memory.ts` is the client.
+- **Output:** `Sighting`: `on` (false while the server has no `BOAT_MEMORY_URL`), `found`, and when found `target`, `label`
+  (what the camera saw), `near`, `meters`, `ageSeconds`, `count`
 - **Check:** `node --test --experimental-strip-types src/lib/memory.test.ts`
 
 ## Check
