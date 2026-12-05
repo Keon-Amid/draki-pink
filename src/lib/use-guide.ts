@@ -29,7 +29,10 @@ export type CaptureFrame = () => Promise<string | null>;
 const TROUBLE = 'Having trouble seeing, hold still';
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function useGuide(capture: CaptureFrame) {
+/** Optional: improve a look result on the phone before steering (e.g. LiDAR distance replaces the guessed nearness). */
+export type RefineLook = (result: LookResult) => Promise<LookResult>;
+
+export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
   const [state, setState] = useState<GuideState>({
     phase: 'idle',
     target: '',
@@ -41,9 +44,11 @@ export function useGuide(capture: CaptureFrame) {
   });
   const run = useRef(0); // bumping it cancels the running loop
   const captureRef = useRef(capture);
+  const refineRef = useRef(refine);
   useEffect(() => {
     captureRef.current = capture;
-  }, [capture]);
+    refineRef.current = refine;
+  }, [capture, refine]);
 
   const stop = useCallback(() => {
     run.current++;
@@ -70,6 +75,7 @@ export function useGuide(capture: CaptureFrame) {
           const image = await captureRef.current();
           if (!image) throw new Error('camera not ready');
           result = await look({ image, target });
+          if (refineRef.current) result = await refineRef.current(result);
         }
         if (run.current !== id) return;
         step++;

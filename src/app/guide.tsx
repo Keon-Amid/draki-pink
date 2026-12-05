@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,7 +9,9 @@ import { StickerButton } from '@/components/sticker-button';
 import { FRAME_QUALITY } from '@/lib/feel';
 import type { Direction } from '@/lib/steer';
 import type { Nearness } from '@/lib/types';
+import type { LookResult } from '@/lib/types';
 import { useGuide } from '@/lib/use-guide';
+import { ScoutDepthView, depthAvailable, metersToNearness, metersToSteps, type ScoutDepthViewRef } from '../../modules/scout-depth';
 import { pink } from '@/theme/colors';
 
 /** Hot and cold: the closer you get, the thicker the pink glow around the camera. Pink means "warmer". */
@@ -21,12 +23,24 @@ export default function GuideScreen() {
   const { target = 'water bottle' } = useLocalSearchParams<{ target?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
+  const depthCam = useRef<ScoutDepthViewRef>(null);
+  const [meters, setMeters] = useState<number | null>(null);
 
   const capture = useCallback(async () => {
+    // LiDAR iPhones with a build that has the ScoutDepth module: the ARKit camera gives frames and real distance.
+    if (depthAvailable) return (await depthCam.current?.takeFrame(768, 0.3)) ?? null;
     const photo = await camera.current?.takePictureAsync({ base64: true, quality: FRAME_QUALITY, shutterSound: false });
     return photo?.base64 ?? null;
   }, []);
-  const { state, start, stop } = useGuide(capture);
+  // Real distance at the center of the found box replaces the model's guess at "how near".
+  const refine = useCallback(async (result: LookResult): Promise<LookResult> => {
+    if (!depthAvailable || !result.found || !result.box) return result;
+    const { x, y, w, h } = result.box;
+    const m = (await depthCam.current?.depthAt(x + w / 2, y + h / 2)) ?? null;
+    setMeters(m);
+    return m === null ? result : { ...result, near: metersToNearness(m) };
+  }, []);
+  const { state, start, stop } = useGuide(capture, depthAvailable ? refine : undefined);
 
   const granted = permission?.granted ?? false;
   useEffect(() => {
@@ -59,7 +73,11 @@ export default function GuideScreen() {
 
   return (
     <View style={styles.screen} onMagicTap={arrived ? () => start(target) : leave}>
-      <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" animateShutter={false} />
+      {depthAvailable ? (
+        <ScoutDepthView ref={depthCam} style={StyleSheet.absoluteFill} />
+      ) : (
+        <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" animateShutter={false} />
+      )}
 
       {box && !arrived && (
         <View
@@ -112,6 +130,11 @@ export default function GuideScreen() {
                 sec per look{state.last ? ` · ${state.last.model}` : ''}
                 {state.mock ? ' · demo data' : ''}
               </Text>
+              {depthAvailable && meters !== null && (
+                <Text style={styles.statLabel}>
+                  LiDAR: {meters.toFixed(1)} m · about {metersToSteps(meters)} {metersToSteps(meters) === 1 ? 'step' : 'steps'}
+                </Text>
+              )}
               {state.error && <Text style={styles.statLabel}>Trouble: {state.error}</Text>}
             </View>
             <StickerButton label="Stop" onPress={leave} accessibilityLabel="Stop guiding" style={styles.stop} />
