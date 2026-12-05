@@ -60,8 +60,16 @@ export async function recall(target: string): Promise<Sighting | null> {
     const url = DIRECT
       ? memoryUrl('/where', { device: DEVICE, q: target })
       : `${API}/api/memory?device=${encodeURIComponent(DEVICE)}&q=${encodeURIComponent(target)}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
-    const s = (await res.json()) as Sighting;
+    // AbortSignal.timeout doesn't exist in React Native: it throws, which made every recall come back empty.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 2500);
+    let s: Sighting;
+    try {
+      const res = await fetch(url, { signal: abort.signal });
+      s = (await res.json()) as Sighting;
+    } finally {
+      clearTimeout(timer);
+    }
     if (!DIRECT) on = s.on === true;
     return s.found ? s : null;
   } catch {
