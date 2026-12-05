@@ -47,7 +47,8 @@
         {
           "photosPermission": "Blush reads a chat screenshot only when you pick one."
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
