@@ -42,8 +42,15 @@ export type RefineLook = (result: LookResult, image: string) => Promise<LookResu
 
 /** Optional: how closely the next look should be ("high" while searching or far, "low" up close). */
 export type PickDetail = () => LookDetail | undefined;
+/** Optional: a stand-in look from the motion lock (lock.ts): where the target is relative to the phone right now.
+ * Null when there is no lock. While it answers, it steers, and the 2-second-old model answers only correct it. */
+export type TrackLook = () => LookResult | null;
+/** How often the lock steers. */
+const TRACK_EVERY_MS = 200;
+/** Vibration from the lock repeats no faster than this (it ticks five times a second; patterns take up to 0.4 s). */
+const TRACK_HAPTIC_MS = 700;
 
-export function useGuide(capture: CaptureFrame, refine?: RefineLook, pickDetail?: PickDetail) {
+export function useGuide(capture: CaptureFrame, refine?: RefineLook, pickDetail?: PickDetail, track?: TrackLook) {
   const [state, setState] = useState<GuideState>({
     phase: 'idle',
     target: '',
@@ -57,11 +64,13 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook, pickDetail?
   const captureRef = useRef(capture);
   const refineRef = useRef(refine);
   const detailRef = useRef(pickDetail);
+  const trackRef = useRef(track);
   useEffect(() => {
     captureRef.current = capture;
     refineRef.current = refine;
     detailRef.current = pickDetail;
-  }, [capture, refine, pickDetail]);
+    trackRef.current = track;
+  }, [capture, refine, pickDetail, track]);
 
   const stop = useCallback(() => {
     run.current++;
@@ -84,10 +93,11 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook, pickDetail?
     setState({ phase: 'guiding', target, last: null, cue: null, secondsPerLook: null, mock: USE_MOCK_LOOK, error: null });
     speak(openingLine(target), INTRO_VOICE_WAIT_MS);
 
-    const apply = (n: number, result: LookResult, began: number) => {
-      if (run.current !== id || n <= used) return; // stopped, or a newer frame already answered
-      used = n;
-      troubleSpoken = false;
+    let lastHaptic: string | null = null;
+    let lastHapticAt = 0;
+    /** One look (a model answer, or a stand-in from the motion lock) in, one cue out: screen, vibration, speech. */
+    const steerWith = (result: LookResult, seconds: number | null, tracked: boolean) => {
+      if (run.current !== id) return;
       history.push(result);
       if (history.length > HISTORY_SIZE) history.shift();
       const cue = steer(history, prev);
@@ -97,15 +107,37 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook, pickDetail?
       if (cue.state === 'arrived') reachedAt ??= Date.now();
       else reachedAt = null;
       const arrived = reachedAt !== null && Date.now() - reachedAt >= ARRIVE_HOLD_MS;
-      const seconds = (Date.now() - began) / 1000;
-      setState((s) => ({ ...s, phase: arrived ? 'arrived' : 'guiding', last: result, cue, secondsPerLook: seconds, error: null }));
-      void playHaptic(cue.haptic);
+      setState((s) => ({ ...s, phase: arrived ? 'arrived' : 'guiding', last: result, cue, secondsPerLook: seconds ?? s.secondsPerLook, error: null }));
+      const now = Date.now();
+      if (!tracked || cue.haptic !== lastHaptic || now - lastHapticAt >= TRACK_HAPTIC_MS) {
+        void playHaptic(cue.haptic);
+        lastHaptic = cue.haptic;
+        lastHapticAt = now;
+      }
       if (say) {
         speak(cue.words);
         lastSpoken = { state: cue.state, direction: cue.direction, near: cue.near, at: Date.now(), obstacle: !!cue.obstacle };
       }
       if (arrived) run.current++;
     };
+    const apply = (n: number, result: LookResult, began: number) => {
+      if (run.current !== id || n <= used) return; // stopped, or a newer frame already answered
+      used = n;
+      troubleSpoken = false;
+      const seconds = (Date.now() - began) / 1000;
+      // With a motion lock, this answer (about where the phone pointed ~2 s ago) has already corrected the lock in
+      // refine(); what steers is where the target is relative to the phone right now.
+      const live = trackRef.current?.() ?? null;
+      steerWith(live ?? result, seconds, live !== null);
+    };
+    // The lock steers on its own between model answers, so guidance follows the phone's turning at once.
+    void (async () => {
+      while (run.current === id) {
+        const live = trackRef.current?.() ?? null;
+        if (live) steerWith(live, null, true);
+        await wait(TRACK_EVERY_MS);
+      }
+    })();
     const fail = (e: unknown) => {
       if (run.current !== id) return;
       setState((s) => ({ ...s, error: e instanceof Error ? e.message : String(e) }));

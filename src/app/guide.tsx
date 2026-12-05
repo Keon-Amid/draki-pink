@@ -10,11 +10,13 @@ import { StickerButton } from '@/components/sticker-button';
 import { Surface } from '@/components/surface';
 import { FRAME_QUALITY, PICTURE_SIZES } from '@/lib/feel';
 import type { Direction } from '@/lib/steer';
-import type { LookDetail, LookResult, Nearness } from '@/lib/types';
+import type { LookDetail, LookResult, Nearness, Obstacle } from '@/lib/types';
 import { speak } from '@/lib/feedback';
 import { warm } from '@/lib/human-voice';
 import { ago, memoryIsOn, recall, remember, type Sighting } from '@/lib/memory';
+import { HFOV_169, HFOV_43, angleTo, emptyLock, observe, trackedLook, type Lock } from '@/lib/lock';
 import { useGuide } from '@/lib/use-guide';
+import { useHeading } from '@/lib/use-heading';
 import { pink } from '@/theme/colors';
 
 import { ScoutDepthView, depthAvailable, metersToNearness, metersToSteps, type ScoutDepthViewRef } from '../../modules/scout-depth';
@@ -49,7 +51,22 @@ export default function GuideScreen() {
   // How closely to look. Searching, or still far: a sharp frame at full detail, because a bottle across a room is tiny.
   // Close (a step or two away): a small frame at low detail, which is quicker and plenty.
   const detail = useRef<LookDetail>('high');
+  // The motion lock (lock.ts): once a look has seen the target, the phone's own turn sensor keeps track of which way
+  // it is, so the cue follows the phone at once instead of waiting ~2 s for the next answer.
+  const heading = useHeading();
+  const lock = useRef<Lock>(emptyLock());
+  const frameHeadings = useRef(new Map<string, number>()); // photo -> the heading it was taken at
+  const liveAngle = useRef<number | null>(null); // degrees from where the phone points to the locked target, right now
+  const obstacleRun = useRef(0); // model looks in a row that reported something in the way
+  const lastObstacle = useRef<Obstacle | null>(null);
+  const hfov = depthAvailable ? HFOV_43 : HFOV_169;
+  const noteHeading = (image: string | null, at: number | null) => {
+    if (!image || at === null) return;
+    frameHeadings.current.set(image, at);
+    if (frameHeadings.current.size > 8) frameHeadings.current.delete(frameHeadings.current.keys().next().value!);
+  };
   const capture = useCallback(async () => {
+    const h0 = heading.now();
     // LiDAR iPhones with a build that has the ScoutDepth module: the ARKit camera gives frames and real distance.
     if (depthAvailable) {
       const sharp = detail.current === 'high';
@@ -59,15 +76,20 @@ export default function GuideScreen() {
         frameIds.current.set(image, id);
         if (frameIds.current.size > 8) frameIds.current.delete(frameIds.current.keys().next().value!);
       }
+      noteHeading(image, h0); // the ARKit frame is the one on screen when asked
       return image;
     }
     const photo = await camera.current?.takePictureAsync({ base64: true, quality: FRAME_QUALITY, shutterSound: false });
+    const h1 = heading.now();
+    // A photo is exposed toward the end of the call, so lean toward the heading at the end.
+    noteHeading(photo?.base64 ?? null, h0 !== null && h1 !== null ? 0.3 * h0 + 0.7 * h1 : null);
     return photo?.base64 ?? null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Real distance at the center of the found box replaces the model's guess at "how near".
   // Read from the photo's own depth (not ~2 s later), as the nearest quarter of the box, then the median of the
   // last 3 readings so one bad one can't flip the distance.
-  const refine = useCallback(async (result: LookResult, image: string): Promise<LookResult> => {
+  const withDepth = useCallback(async (result: LookResult, image: string): Promise<LookResult> => {
     const id = frameIds.current.get(image);
     frameIds.current.delete(image);
     if (!depthAvailable || !result.found || !result.box) return result;
@@ -84,7 +106,28 @@ export default function GuideScreen() {
     setMeters(m);
     return { ...result, near: metersToNearness(m) };
   }, []);
-  const { state, start, stop } = useGuide(capture, depthAvailable ? refine : undefined, () => detail.current);
+  // Every model answer: LiDAR distance when there is one, then into the motion lock with the heading its photo had.
+  const refine = useCallback(
+    async (raw: LookResult, image: string): Promise<LookResult> => {
+      const result = await withDepth(raw, image);
+      const at = frameHeadings.current.get(image);
+      frameHeadings.current.delete(image);
+      if (at !== undefined) lock.current = observe(lock.current, result, at, Date.now(), hfov);
+      obstacleRun.current = result.obstacle ? obstacleRun.current + 1 : 0;
+      lastObstacle.current = result.obstacle ?? null;
+      return result;
+    },
+    [withDepth, hfov],
+  );
+  // Where the locked target is relative to the phone right now, as a stand-in look. Null without a lock.
+  const track = useCallback((): LookResult | null => {
+    const h = heading.now();
+    liveAngle.current = h === null ? null : angleTo(lock.current, h, Date.now());
+    if (h === null) return null;
+    return trackedLook(lock.current, h, Date.now(), obstacleRun.current >= 2 ? lastObstacle.current : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const { state, start, stop } = useGuide(capture, refine, () => detail.current, track);
   const closeNow = state.cue?.state === 'guide' || state.cue?.state === 'arrived' ? state.cue.near === 'near' || state.cue.near === 'reach' : false;
   useEffect(() => {
     detail.current = closeNow ? 'low' : 'high';
@@ -92,7 +135,11 @@ export default function GuideScreen() {
 
   const granted = permission?.granted ?? false;
   useEffect(() => {
-    if (granted) start(target);
+    if (granted) {
+      lock.current = emptyLock(); // a new search starts with no lock
+      frameHeadings.current.clear();
+      start(target);
+    }
     return () => stop();
   }, [granted, target, start, stop]);
 
@@ -114,7 +161,7 @@ export default function GuideScreen() {
   const rememberedAt = useRef(0);
   const last = state.last;
   useEffect(() => {
-    if (state.mock || !last?.found || last.confidence < 0.5 || Date.now() - rememberedAt.current < 3000) return;
+    if (state.mock || !last?.found || last.model === 'motion lock' || last.confidence < 0.5 || Date.now() - rememberedAt.current < 3000) return;
     rememberedAt.current = Date.now();
     remember(target, last.label, last.near, meters);
   }, [last, state.mock, target, meters]);
@@ -169,7 +216,15 @@ export default function GuideScreen() {
   }
 
   const arrived = state.phase === 'arrived';
-  const box = state.last?.found ? state.last.box : null;
+  const locked = state.last?.model === 'motion lock';
+  const rawBox = state.last?.found ? state.last.box : null;
+  // With a lock, draw the box where the target really is in the picture right now (or not at all when it's out of view).
+  const box =
+    rawBox && locked && liveAngle.current !== null
+      ? Math.abs(liveAngle.current) < hfov / 2
+        ? { ...rawBox, x: Math.min(1 - rawBox.w, Math.max(0, 0.5 + liveAngle.current / hfov - rawBox.w / 2)) }
+        : null
+      : rawBox;
   const near = state.cue?.near ?? null;
   const direction = state.cue?.direction ?? null;
   const searching = !state.cue || state.cue.state === 'search' || state.cue.state === 'hold';
@@ -300,7 +355,9 @@ export default function GuideScreen() {
                 ? `LiDAR ${meters.toFixed(1)} m · about ${steps} ${steps === 1 ? 'step' : 'steps'}`
                 : state.mock
                   ? 'Demo data'
-                  : (state.last?.model ?? 'Starting')}
+                  : locked
+                    ? 'Locked on · tracking live'
+                    : (state.last?.model ?? 'Starting')}
               {state.error ? ` · ${state.error}` : ''}
             </Text>
           </Surface>
