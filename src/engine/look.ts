@@ -1,0 +1,61 @@
+// One look (look.result@1): the prompt for a camera frame and the parsing of the model's answer. No network here.
+
+import type { Box, LookResult, Nearness } from '../lib/types.ts';
+
+/** Vision models are weak at exact positions (OpenAI's own docs), so we ask for coarse answers and a rough box. */
+export function lookPrompt(target: string): string {
+  return [
+    `You are the eyes of a blind person who is walking toward: "${target}".`,
+    'Look at this phone camera frame (held upright at chest height, pointing forward).',
+    `Is "${target}" visible? Accept close matches (any door for "door", any bottle for "water bottle").`,
+    'Answer only with JSON:',
+    '{"found": boolean,',
+    ' "side": "left" | "center" | "right"  (which third of the frame its middle is in),',
+    ' "box": {"x": 0-1, "y": 0-1, "w": 0-1, "h": 0-1}  (rough box, fractions of the frame, origin top-left),',
+    ' "near": "far" | "mid" | "near" | "reach"  (reach = within arm\'s length; near = 1-2 steps; mid = 3-5 steps; far = more),',
+    ' "confidence": 0-1,',
+    ' "label": short description of what you see, e.g. "blue water bottle on the table"}',
+    'If it is not visible: {"found": false, "side": null, "box": null, "near": null, "confidence": 0-1, "label": what is in view}.',
+  ].join('\n');
+}
+
+const NEARS: Nearness[] = ['far', 'mid', 'near', 'reach'];
+const SIDE_X: Record<string, number> = { left: 1 / 6, center: 1 / 2, right: 5 / 6 };
+
+const clamp01 = (n: unknown, fallback: number) =>
+  typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
+
+/** Turns the model's text into a LookResult. Never throws: bad answers become "not found". */
+export function parseLook(raw: string, model: string, ms: number): LookResult {
+  let j: Record<string, unknown> = {};
+  try {
+    const text = raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+    j = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return { found: false, box: null, near: null, confidence: 0, label: 'unreadable answer', model, ms };
+  }
+
+  const label = typeof j.label === 'string' ? j.label.slice(0, 120) : '';
+  const confidence = clamp01(j.confidence, 0.5);
+  if (j.found !== true) return { found: false, box: null, near: null, confidence, label, model, ms };
+
+  const near = NEARS.includes(j.near as Nearness) ? (j.near as Nearness) : 'mid';
+  const side = typeof j.side === 'string' ? SIDE_X[j.side] : undefined;
+  const b = (j.box ?? {}) as Record<string, unknown>;
+  let box: Box | null = null;
+  if (typeof b.x === 'number' && typeof b.w === 'number') {
+    const x = clamp01(b.x, 0);
+    const y = clamp01(b.y, 0);
+    box = { x, y, w: Math.min(clamp01(b.w, 0.2), 1 - x), h: Math.min(clamp01(b.h, 0.2), 1 - y) };
+  }
+  // The side (thirds) is more reliable than the box; when they disagree, move the box into the named third.
+  if (side !== undefined) {
+    const w = box?.w ?? 0.2;
+    const center = box ? box.x + box.w / 2 : side;
+    if (!box || Math.abs(center - side) > 1 / 3) {
+      box = { x: Math.min(1 - w, Math.max(0, side - w / 2)), y: box?.y ?? 0.4, w, h: box?.h ?? 0.2 };
+    }
+  }
+  if (!box) return { found: false, box: null, near: null, confidence, label, model, ms };
+  return { found: true, box, near, confidence, label, model, ms };
+}
