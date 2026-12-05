@@ -6,7 +6,7 @@
 export type VoiceInfo = { identifier: string; name: string; quality: string; language: string };
 
 /** Preferred names, best first, within the same tier. */
-const NAMES = ['Ava', 'Zoe', 'Evan', 'Nathan', 'Joelle', 'Noelle'];
+const NAMES = ['Ava', 'Zoe', 'Evan', 'Nathan', 'Joelle', 'Noelle', 'Samantha', 'Allison', 'Susan', 'Tom', 'Jamie', 'Serena', 'Daniel', 'Kate', 'Karen', 'Lee'];
 
 const tier = (v: VoiceInfo): number => {
   const id = v.identifier.toLowerCase();
@@ -26,7 +26,8 @@ export function pickVoice(voices: VoiceInfo[]): string | undefined {
   const us = voices.filter((v) => lang(v) === 'en-us');
   const pool = us.some((v) => tier(v) > 0) ? us : voices.filter((v) => lang(v).startsWith('en'));
   const best = pool
-    .filter((v) => tier(v) > 0)
+    // Only known-good voices: some Enhanced voices are novelty or character voices (Eddy, Grandma, Rocko...).
+    .filter((v) => tier(v) > 0 && nameRank(v) < NAMES.length)
     .sort((a, b) => tier(b) - tier(a) || nameRank(a) - nameRank(b))[0];
   return best?.identifier;
 }
