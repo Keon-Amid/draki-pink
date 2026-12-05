@@ -243,11 +243,11 @@ export default function GuideScreen() {
             Finding {target}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: searching ? pink.petal : pink.ink, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: state.cue?.obstacle ? pink.fuchsia : searching ? pink.petal : pink.ink, alignItems: 'center', justifyContent: 'center' }}>
               <SymbolView
-                name={searching || !direction ? 'viewfinder' : ARROW[direction]}
+                name={state.cue?.obstacle ? 'exclamationmark.triangle.fill' : searching || !direction ? 'viewfinder' : ARROW[direction]}
                 size={28}
-                tintColor={searching ? pink.ink : pink.main}
+                tintColor={state.cue?.obstacle ? pink.mist : searching ? pink.ink : pink.main}
                 weight="bold"
               />
             </View>
