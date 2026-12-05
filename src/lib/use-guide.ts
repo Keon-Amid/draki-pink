@@ -8,6 +8,7 @@ import { playHaptic, speak, stopSpeaking } from './feedback.ts';
 import { HISTORY_SIZE, LOOK_EVERY_MS, LOOKS_IN_FLIGHT } from './feel.ts';
 import { mockLookAsync } from './mock-look.ts';
 import { steer, type Cue } from './steer.ts';
+import { shouldSay, type Spoken } from './talk.ts';
 import type { LookResult } from './types.ts';
 
 export type GuidePhase = 'idle' | 'guiding' | 'arrived' | 'error';
@@ -61,6 +62,7 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
     const id = ++run.current;
     const history: LookResult[] = [];
     let prev: Cue | null = null;
+    let lastSpoken: Spoken | null = null;
     let sent = 0; // frames sent so far (also the mock step)
     let used = -1; // newest frame whose answer has been used
     let inFlight = 0;
@@ -75,12 +77,16 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
       history.push(result);
       if (history.length > HISTORY_SIZE) history.shift();
       const cue = steer(history, prev);
+      const say = shouldSay(cue, prev, lastSpoken, Date.now());
       prev = cue;
       const arrived = cue.state === 'arrived';
       const seconds = (Date.now() - began) / 1000;
       setState((s) => ({ ...s, phase: arrived ? 'arrived' : 'guiding', last: result, cue, secondsPerLook: seconds, error: null }));
       void playHaptic(cue.haptic);
-      if (cue.say) speak(cue.say);
+      if (say) {
+        speak(cue.words);
+        lastSpoken = { state: cue.state, direction: cue.direction, near: cue.near, at: Date.now() };
+      }
       if (arrived) run.current++;
     };
     const fail = (e: unknown) => {

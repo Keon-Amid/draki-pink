@@ -51,17 +51,17 @@ export function directionFor(cx: number, prev: Direction | null): Direction {
 }
 
 const TURN_WORDS: Record<Direction, string> = {
-  left: 'Turn left',
-  slight_left: 'A little left',
-  ahead: 'Straight ahead',
-  slight_right: 'A little right',
-  right: 'Turn right',
+  left: 'Left',
+  slight_left: 'A bit left',
+  ahead: 'Ahead',
+  slight_right: 'A bit right',
+  right: 'Right',
 };
 
 const NEAR_WORDS: Record<Nearness, string> = {
-  far: 'keep walking',
+  far: 'keep going',
   mid: 'a few steps',
-  near: 'slow down, almost there',
+  near: 'slow down',
   reach: 'almost there',
 };
 
@@ -108,6 +108,6 @@ export function steer(history: LookResult[], prev: Cue | null): Cue {
     return finish({ state: 'arrived', direction, near: 'reach', haptic: 'arrived', words: `Reach out now${side}` });
   }
 
-  const words = direction === 'ahead' ? `Straight ahead, ${NEAR_WORDS[near]}` : TURN_WORDS[direction];
+  const words = direction === 'ahead' ? `Ahead, ${NEAR_WORDS[near]}` : TURN_WORDS[direction];
   return finish({ state: 'guide', direction, near, haptic: hapticFor(direction), words });
 }

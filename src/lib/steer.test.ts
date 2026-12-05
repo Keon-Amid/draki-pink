@@ -84,8 +84,8 @@ test('arrived only after two reach readings in a row, roughly ahead', () => {
 
 test('say is null when the words did not change', () => {
   const cues = run([seen(0.1), seen(0.1), seen(0.1)]);
-  assert.equal(cues[0].say, 'Turn left');
+  assert.equal(cues[0].say, 'Left');
   assert.equal(cues[1].say, null);
   assert.equal(cues[2].say, null);
-  assert.equal(cues[2].words, 'Turn left');
+  assert.equal(cues[2].words, 'Left');
 });
