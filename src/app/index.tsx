@@ -1,5 +1,6 @@
-import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import * as Haptics from 'expo-haptics';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +13,8 @@ import { pink } from '@/theme/colors';
 const QUICK_PICKS = ['water bottle', 'door', 'keys', 'chair'];
 /** Shorter than this is a tap (use the picked target); longer is a hold (listen). */
 const HOLD_MS = 400;
+const GREETING = 'What do you want to find? Hold anywhere on the screen and say it.';
+const HOW_TO = 'Hold anywhere on the screen, say what to find, then let go.';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -25,14 +28,22 @@ export default function HomeScreen() {
   // Hold to ask: a hold records your voice; a short tap uses the picked or typed target.
   const voice = useVoiceAsk();
   const pressedAt = useRef(0);
+  // Scout speaks first, every time Home opens: no need to find a button.
+  useFocusEffect(
+    useCallback(() => {
+      speak(GREETING);
+    }, []),
+  );
   const onPressIn = () => {
     pressedAt.current = Date.now();
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); // "I'm listening"
     void voice.begin();
   };
-  const onPressOut = async () => {
+  /** @param tapAction what a short tap does: the big button starts the picked target, the rest of the screen explains. */
+  const onPressOut = async (tapAction: () => void) => {
     if (Date.now() - pressedAt.current < HOLD_MS) {
       await voice.cancel();
-      go(target);
+      tapAction();
       return;
     }
     try {
@@ -41,7 +52,7 @@ export default function HomeScreen() {
         setTarget(heard.target);
         go(heard.target);
       } else {
-        speak(heard.text ? `I heard: ${heard.text}. Hold the button and say what to find.` : 'I did not hear anything. Hold the button and speak.');
+        speak(heard.text ? `I heard: ${heard.text}. ${HOW_TO}` : `I did not hear anything. ${HOW_TO}`);
       }
     } catch {
       speak('Sorry, I could not hear that. Try again.');
@@ -49,8 +60,14 @@ export default function HomeScreen() {
   };
 
   return (
-    // Magic tap (two-finger double tap with VoiceOver) starts guiding from anywhere on the screen.
-    <View style={styles.screen} onMagicTap={() => go(target)}>
+    // The whole screen is the button: hold anywhere to talk (blind users can't find a button). Magic tap (two-finger
+    // double tap with VoiceOver) starts guiding from anywhere.
+    <Pressable
+      style={styles.screen}
+      onMagicTap={() => go(target)}
+      onPressIn={onPressIn}
+      onPressOut={() => void onPressOut(() => speak(HOW_TO))}
+      accessibilityLabel={HOW_TO}>
       <SafeAreaView style={styles.inner}>
         <View style={styles.brand}>
           <ScoutLogo size={104} />
@@ -65,7 +82,7 @@ export default function HomeScreen() {
           label={voice.listening ? 'Listening…' : voice.thinking ? 'One moment…' : 'Hold to ask'}
           onPress={() => undefined}
           onPressIn={onPressIn}
-          onPressOut={() => void onPressOut()}
+          onPressOut={() => void onPressOut(() => go(target))}
           accessibilityLabel={`Ask Scout. Finds ${target}`}
           accessibilityHint="Scout walks you to it with vibration and voice">
           <Text style={styles.bigButtonTarget}>finds “{target}”</Text>
@@ -99,7 +116,7 @@ export default function HomeScreen() {
           accessibilityLabel="What to find"
         />
       </SafeAreaView>
-    </View>
+    </Pressable>
   );
 }
 
