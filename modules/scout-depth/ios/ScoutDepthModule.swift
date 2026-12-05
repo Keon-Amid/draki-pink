@@ -29,6 +29,15 @@ public class ScoutDepthModule: Module {
       AsyncFunction("depthAt") { (view: ScoutDepthView, x: Double, y: Double) -> Double? in
         return view.depthAt(x: x, y: y)
       }
+
+      // Id of the photo takeFrame last took; pass it to depthInBox when that photo's answer comes back.
+      AsyncFunction("lastFrameId") { (view: ScoutDepthView) -> Int in
+        return view.lastFrameId
+      }
+
+      AsyncFunction("depthInBox") { (view: ScoutDepthView, frameId: Int, x: Double, y: Double, w: Double, h: Double) -> Double? in
+        return view.depthInBox(frameId: frameId, x: x, y: y, w: w, h: h)
+      }
     }
   }
 }

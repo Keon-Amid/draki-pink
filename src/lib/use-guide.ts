@@ -34,7 +34,7 @@ const TROUBLE = 'Having trouble seeing, hold still';
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Optional: improve a look result on the phone before steering (e.g. LiDAR distance replaces the guessed nearness). */
-export type RefineLook = (result: LookResult) => Promise<LookResult>;
+export type RefineLook = (result: LookResult, image: string) => Promise<LookResult>;
 
 export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
   const [state, setState] = useState<GuideState>({
@@ -126,7 +126,7 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
             captureFails = 0;
             inFlight++;
             look({ image, target })
-              .then((r) => (refineRef.current ? refineRef.current(r) : r))
+              .then((r) => (refineRef.current ? refineRef.current(r, image) : r))
               .then((r) => apply(n, r, began), fail)
               .finally(() => inFlight--);
           }

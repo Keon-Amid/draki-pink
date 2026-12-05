@@ -20,6 +20,13 @@ export type ScoutDepthViewRef = {
    * the vision box. Median of a small window of confident LiDAR readings. Null when there is no depth there.
    */
   depthAt(x: number, y: number): Promise<number | null>;
+  /** Id of the frame takeFrame last returned (its LiDAR depth is kept for the next few frames). */
+  lastFrameId(): Promise<number>;
+  /**
+   * Meters to the object in box (x, y, w, h) of frame `frameId`, read from that frame's own depth:
+   * the 25th percentile of confident readings in the box. Null when unknown.
+   */
+  depthInBox(frameId: number, x: number, y: number, w: number, h: number): Promise<number | null>;
 };
 
 export type ScoutDepthViewProps = ViewProps & { ref?: Ref<ScoutDepthViewRef> };

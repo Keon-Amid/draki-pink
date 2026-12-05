@@ -27,6 +27,12 @@ class ScoutDepthView: ExpoView {
   /// JPEG encoding happens off the main thread.
   private let encodeQueue = DispatchQueue(label: "scoutdepth.encode", qos: .userInitiated)
 
+  /// The LiDAR depth of each recent photo, by frame id, so distance is read from the moment the photo was
+  /// taken, not ~2 s later when the vision answer arrives and the phone has moved. Main thread only.
+  private var depthByFrame: [Int: DepthSnapshot] = [:]
+  private(set) var lastFrameId = 0
+  private static let keepFrames = 8
+
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     clipsToBounds = true
@@ -85,6 +91,11 @@ class ScoutDepthView: ExpoView {
       promise.resolve(nil)
       return
     }
+    lastFrameId += 1
+    if let depth = frame.sceneDepth, let snapshot = DepthSnapshot(depth) {
+      depthByFrame[lastFrameId] = snapshot
+    }
+    depthByFrame = depthByFrame.filter { $0.key > lastFrameId - ScoutDepthView.keepFrames }
     // capturedImage is in the camera sensor's orientation: landscape, as if the phone were turned with
     // the home side on the right. `.right` rotates it 90° clockwise so it reads upright in portrait.
     // CIImage keeps its own reference to the pixel buffer, so we can let go of the ARFrame here.
@@ -131,6 +142,104 @@ class ScoutDepthView: ExpoView {
     let u = min(max(y, 0.0), 1.0)
     let v = 1.0 - min(max(x, 0.0), 1.0)
     return medianDepth(depth, u: u, v: v, radius: 2)
+  }
+
+  /// Meters to the object in a box (portrait, 0...1, origin top-left) of the photo with this frame id: the
+  /// 25th percentile of confident depths inside the box. The object is usually the nearest thing in its own
+  /// box, so a low percentile skips the wall behind it or the room through an open door, while still
+  /// ignoring a few stray near pixels. Nil when that photo had no depth or the box has too few readings.
+  func depthInBox(frameId: Int, x: Double, y: Double, w: Double, h: Double) -> Double? {
+    guard let snapshot = depthByFrame[frameId] else {
+      return nil
+    }
+    // Same portrait -> landscape mapping as depthAt: u = y, v = 1 - x.
+    let u0 = min(max(y, 0.0), 1.0), u1 = min(max(y + h, 0.0), 1.0)
+    let v0 = 1.0 - min(max(x + w, 0.0), 1.0), v1 = 1.0 - min(max(x, 0.0), 1.0)
+    return snapshot.percentile(u0: u0, u1: u1, v0: v0, v1: v1, fraction: 0.25)
+  }
+}
+
+/// A copy of one frame's LiDAR depth and confidence (256x192 on iPhone Pro, ~250 KB), so it can be read later.
+struct DepthSnapshot {
+  let width: Int
+  let height: Int
+  let depth: [Float32]
+  let confidence: [UInt8]?
+
+  init?(_ data: ARDepthData) {
+    let depthMap = data.depthMap
+    guard CVPixelBufferGetPixelFormatType(depthMap) == kCVPixelFormatType_DepthFloat32 else {
+      return nil
+    }
+    CVPixelBufferLockBaseAddress(depthMap, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(depthMap, .readOnly) }
+    let width = CVPixelBufferGetWidth(depthMap)
+    let height = CVPixelBufferGetHeight(depthMap)
+    guard width > 0, height > 0, let base = CVPixelBufferGetBaseAddress(depthMap) else {
+      return nil
+    }
+    let rowBytes = CVPixelBufferGetBytesPerRow(depthMap)
+    var depth = [Float32](repeating: 0, count: width * height)
+    for row in 0..<height {
+      let src = base.advanced(by: row * rowBytes).assumingMemoryBound(to: Float32.self)
+      for column in 0..<width {
+        depth[row * width + column] = src[column]
+      }
+    }
+
+    var confidence: [UInt8]? = nil
+    if let confidenceMap = data.confidenceMap,
+       CVPixelBufferGetWidth(confidenceMap) == width,
+       CVPixelBufferGetHeight(confidenceMap) == height {
+      CVPixelBufferLockBaseAddress(confidenceMap, .readOnly)
+      defer { CVPixelBufferUnlockBaseAddress(confidenceMap, .readOnly) }
+      if let cBase = CVPixelBufferGetBaseAddress(confidenceMap) {
+        let cRowBytes = CVPixelBufferGetBytesPerRow(confidenceMap)
+        var c = [UInt8](repeating: 0, count: width * height)
+        for row in 0..<height {
+          let src = cBase.advanced(by: row * cRowBytes).assumingMemoryBound(to: UInt8.self)
+          for column in 0..<width {
+            c[row * width + column] = src[column]
+          }
+        }
+        confidence = c
+      }
+    }
+    self.width = width
+    self.height = height
+    self.depth = depth
+    self.confidence = confidence
+  }
+
+  /// The given fraction (0 = nearest) of valid depths in a landscape rectangle (u across, v down, 0...1).
+  /// Uses high-confidence pixels; falls back to medium when there are fewer than 12 of those.
+  func percentile(u0: Double, u1: Double, v0: Double, v1: Double, fraction: Double) -> Double? {
+    let c0 = min(max(Int(u0 * Double(width)), 0), width - 1)
+    let c1 = min(max(Int(u1 * Double(width)), c0), width - 1)
+    let r0 = min(max(Int(v0 * Double(height)), 0), height - 1)
+    let r1 = min(max(Int(v1 * Double(height)), r0), height - 1)
+    var high: [Float32] = []
+    var medium: [Float32] = []
+    for row in r0...r1 {
+      for column in c0...c1 {
+        let i = row * width + column
+        let meters = depth[i]
+        guard meters.isFinite && meters > 0 else { continue }
+        let level = confidence.map { Int($0[i]) } ?? ARConfidenceLevel.high.rawValue
+        if level >= ARConfidenceLevel.high.rawValue {
+          high.append(meters)
+        } else if level >= ARConfidenceLevel.medium.rawValue {
+          medium.append(meters)
+        }
+      }
+    }
+    var values = high.count >= 12 ? high : high + medium
+    guard values.count >= 4 else {
+      return nil
+    }
+    values.sort()
+    let index = min(values.count - 1, max(0, Int(Double(values.count) * fraction)))
+    return Double(values[index])
   }
 }
 

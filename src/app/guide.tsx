@@ -35,6 +35,8 @@ export default function GuideScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
   const depthCam = useRef<ScoutDepthViewRef>(null);
+  const frameIds = useRef(new Map<string, number>()); // photo -> its LiDAR frame id
+  const recentMeters = useRef<number[]>([]);
   const [meters, setMeters] = useState<number | null>(null);
   // Small photos upload fast; the model only needs ~512 px. Picked from what this phone's camera offers.
   const [pictureSize, setPictureSize] = useState<string | undefined>(undefined);
@@ -45,17 +47,37 @@ export default function GuideScreen() {
 
   const capture = useCallback(async () => {
     // LiDAR iPhones with a build that has the ScoutDepth module: the ARKit camera gives frames and real distance.
-    if (depthAvailable) return (await depthCam.current?.takeFrame(768, 0.3)) ?? null;
+    if (depthAvailable) {
+      const image = (await depthCam.current?.takeFrame(768, 0.3)) ?? null;
+      const id = image ? await depthCam.current?.lastFrameId().catch(() => undefined) : undefined;
+      if (image && id !== undefined) {
+        frameIds.current.set(image, id);
+        if (frameIds.current.size > 8) frameIds.current.delete(frameIds.current.keys().next().value!);
+      }
+      return image;
+    }
     const photo = await camera.current?.takePictureAsync({ base64: true, quality: FRAME_QUALITY, shutterSound: false });
     return photo?.base64 ?? null;
   }, []);
   // Real distance at the center of the found box replaces the model's guess at "how near".
-  const refine = useCallback(async (result: LookResult): Promise<LookResult> => {
+  // Read from the photo's own depth (not ~2 s later), as the nearest quarter of the box, then the median of the
+  // last 3 readings so one bad one can't flip the distance.
+  const refine = useCallback(async (result: LookResult, image: string): Promise<LookResult> => {
+    const id = frameIds.current.get(image);
+    frameIds.current.delete(image);
     if (!depthAvailable || !result.found || !result.box) return result;
     const { x, y, w, h } = result.box;
-    const m = (await depthCam.current?.depthAt(x + w / 2, y + h / 2)) ?? null;
+    const cam = depthCam.current;
+    const raw =
+      (id !== undefined ? await cam?.depthInBox(id, x, y, w, h).catch(() => null) : null) ??
+      (await cam?.depthAt(x + w / 2, y + h / 2).catch(() => null)) ??
+      null;
+    if (raw === null) return result;
+    const recent = [...recentMeters.current, raw].slice(-3);
+    recentMeters.current = recent;
+    const m = [...recent].sort((a, b) => a - b)[Math.floor(recent.length / 2)];
     setMeters(m);
-    return m === null ? result : { ...result, near: metersToNearness(m) };
+    return { ...result, near: metersToNearness(m) };
   }, []);
   const { state, start, stop } = useGuide(capture, depthAvailable ? refine : undefined);
 
