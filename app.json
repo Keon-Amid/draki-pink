@@ -14,8 +14,9 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Blush listens only while you hold the mic, to hear what you want to say.",
-        "NSPhotoLibraryUsageDescription": "Blush reads a chat screenshot only when you pick one."
+        "NSMicrophoneUsageDescription": "The app listens while you hold the button, to hear what you want to find.",
+        "NSPhotoLibraryUsageDescription": "The app reads a photo only when you pick one, for example a label or a sign.",
+        "NSCameraUsageDescription": "The camera looks for the thing you asked for and guides you to it."
       }
     },
     "android": {
@@ -45,7 +46,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Blush reads a chat screenshot only when you pick one."
+          "photosPermission": "The app reads a photo only when you pick one, for example a label or a sign."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The camera looks for the thing you asked for and guides you to it.",
+          "microphonePermission": "The app listens while you hold the button, to hear what you want to find.",
+          "recordAudioAndroid": false
         }
       ],
       "expo-asset"
