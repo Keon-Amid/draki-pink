@@ -11,6 +11,9 @@ from urllib.parse import parse_qs, urlparse
 
 PATH = os.environ.get("SCOUT_MEMORY_FILE", os.path.expanduser("~/scout-memory.json"))
 KEEP = 500  # sightings kept per device
+# When set, every call except /health must carry ?k=<this>. Our server adds it (it's part of BOAT_MEMORY_URL), so the
+# sandbox can have a public address without being open to anyone who finds it.
+KEY = os.environ.get("SCOUT_MEMORY_KEY", "")
 LOCK = threading.Lock()
 WORD = re.compile(r"[a-z0-9]+")
 SKIP = {"the", "a", "an", "my", "of", "on", "in", "at", "to", "and", "is", "it"}
@@ -59,6 +62,8 @@ class Handler(BaseHTTPRequestHandler):
         device = (q.get("device") or ["demo"])[0]
         if url.path == "/health":
             return self.send(200, {"ok": True, "devices": len(DB), "sightings": sum(len(v) for v in DB.values())})
+        if KEY and (q.get("k") or [""])[0] != KEY:
+            return self.send(403, {"error": "wrong key"})
         if url.path == "/where":
             return self.send(200, where(device, (q.get("q") or [""])[0]))
         if url.path == "/recent":
@@ -71,8 +76,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
-        if urlparse(self.path).path != "/seen":
+        url = urlparse(self.path)
+        if url.path != "/seen":
             return self.send(404, {"error": "not found"})
+        if KEY and (parse_qs(url.query).get("k") or [""])[0] != KEY:
+            return self.send(403, {"error": "wrong key"})
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
             target = str(body["target"]).strip()[:80]

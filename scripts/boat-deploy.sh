@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Puts Scout's memory (boat/memory_server.py) on a Boat computer and prints how to point the server at it.
 # Needs BOAT_API_KEY (a boat_... key) in the environment or in .env.local. Never commit the key.
-# Usage: scripts/boat-deploy.sh            (private URL with a token, kept in .env.local)
-#        PUBLIC=1 scripts/boat-deploy.sh   (public URL, if the token URL gives trouble)
+# Usage: scripts/boat-deploy.sh   (the address, with its key, goes into .env.local as BOAT_MEMORY_URL)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 API=https://boat.dev/api/v1
@@ -18,29 +17,35 @@ BODY=$(jq -n --rawfile code boat/memory_server.py \
   '{type:"small", name:"scout-memory", ttlSeconds:7200, files:[{path:"/home/user/memory_server.py", content:$code, encoding:"utf8"}]}')
 CREATED=$(call POST /sandboxes "$BODY")
 ID=$(echo "$CREATED" | jq -r '.sandbox.id // empty')
-[ -n "$ID" ] || { echo "create failed: $CREATED"; exit 1; }
+[ -n "$ID" ] || { echo "create failed: $(echo "$CREATED" | jq -r '.message // .' | head -c 300)"; exit 1; }
 echo "    sandbox $ID"
 
 echo "2/4 starting the server (keeps running after this script ends)..."
-STARTED=$(call POST "/sandboxes/$ID/commands" '{"command":"python3 /home/user/memory_server.py 8000","detached":true}')
+# The sandbox gets a public address, so the server only answers calls that carry this key. Our own server adds it:
+# it's part of BOAT_MEMORY_URL. (Boat's private ?_token= addresses redirect and set a cookie, which a server can't follow.)
+MEMORY_KEY=$(openssl rand -hex 16)
+STARTED=$(call POST "/sandboxes/$ID/commands" "$(jq -n --arg k "$MEMORY_KEY" '{command:"python3 /home/user/memory_server.py 8000", detached:true, env:{SCOUT_MEMORY_KEY:$k}}')")
 echo "$STARTED" | jq -e '.success // .ok' >/dev/null || { echo "start failed: $STARTED"; exit 1; }
 
-echo "3/4 getting its URL..."
-PUBLIC_JSON=$([ "${PUBLIC:-0}" = 1 ] && echo true || echo false)
-HOSTED=$(call POST "/sandboxes/$ID/host" "{\"port\":8000,\"public\":$PUBLIC_JSON}")
-URL=$(echo "$HOSTED" | jq -r '.url // empty')
-[ -n "$URL" ] || { echo "host failed: $HOSTED"; exit 1; }
+echo "3/4 getting its address..."
+HOSTED=$(call POST "/sandboxes/$ID/host" '{"port":8000,"public":true}')
+BASE=$(echo "$HOSTED" | jq -r '.url // empty')
+[ -n "$BASE" ] || { echo "host failed: $(echo "$HOSTED" | head -c 300)"; exit 1; }
+BASE=${BASE%/}
+URL="$BASE/?k=$MEMORY_KEY"
 
-echo "4/4 checking it answers..."
-SEP=$([[ "$URL" == *\?* ]] && echo '&' || echo '?')
-BASE=${URL%%\?*}; QUERY=$([[ "$URL" == *\?* ]] && echo "?${URL#*\?}" || echo "")
+echo "4/4 checking it answers, saves and recalls..."
 for i in 1 2 3 4 5 6; do
-  HEALTH=$(curl -sS -m 10 "${BASE%/}/health$QUERY" || true)
+  HEALTH=$(curl -sS -m 10 "$BASE/health" || true)
   echo "$HEALTH" | jq -e '.ok' >/dev/null 2>&1 && break
   sleep 3
 done
-echo "    health: $HEALTH"
 echo "$HEALTH" | jq -e '.ok' >/dev/null 2>&1 || { echo "the server did not answer; sandbox $ID is still there"; exit 1; }
+curl -sS -m 10 -X POST "$BASE/seen?k=$MEMORY_KEY" -d '{"device":"selftest","target":"keys","label":"deploy self-test"}' | jq -e '.ok' >/dev/null \
+  || { echo "saving failed; sandbox $ID is still there"; exit 1; }
+curl -sS -m 10 "$BASE/where?k=$MEMORY_KEY&device=selftest&q=keys" | jq -e '.found' >/dev/null \
+  || { echo "recall failed; sandbox $ID is still there"; exit 1; }
+echo "    saved and recalled a test sighting"
 
 touch .env.local
 grep -vE '^(BOAT_MEMORY_URL|EXPO_PUBLIC_MEMORY_URL|BOAT_SANDBOX_ID)=' .env.local > .env.local.tmp || true
