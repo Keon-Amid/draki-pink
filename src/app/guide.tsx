@@ -1,12 +1,20 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ScoutLogo } from '@/components/scout-logo';
+import { StickerButton } from '@/components/sticker-button';
 import { FRAME_QUALITY } from '@/lib/feel';
+import type { Direction } from '@/lib/steer';
+import type { Nearness } from '@/lib/types';
 import { useGuide } from '@/lib/use-guide';
-import { pink } from '@/theme/colors';
+import { hardShadow, pink } from '@/theme/colors';
+
+/** Hot and cold: the closer you get, the thicker the pink glow around the camera. Pink means "warmer". */
+const GLOW: Record<Nearness | 'none', number> = { none: 6, far: 12, mid: 22, near: 38, reach: 60 };
+const ARROW: Record<Direction, string> = { left: '←', slight_left: '↖', ahead: '↑', slight_right: '↗', right: '→' };
 
 export default function GuideScreen() {
   const router = useRouter();
@@ -26,72 +34,90 @@ export default function GuideScreen() {
     return () => stop();
   }, [granted, target, start, stop]);
 
+  const leave = () => {
+    stop();
+    router.back();
+  };
+
   if (!permission) return <View style={styles.screen} />;
 
   if (!granted) {
     return (
       <SafeAreaView style={[styles.screen, styles.center]}>
-        <Text style={styles.cue}>Guide needs the camera to find things.</Text>
-        <Pressable style={styles.button} onPress={requestPermission} accessibilityRole="button" accessibilityLabel="Allow camera">
-          <Text style={styles.buttonText}>Allow camera</Text>
-        </Pressable>
+        <ScoutLogo size={96} />
+        <Text style={styles.askText}>Scout needs the camera to find things.</Text>
+        <StickerButton label="Allow camera" onPress={requestPermission} />
       </SafeAreaView>
     );
   }
 
+  const arrived = state.phase === 'arrived';
   const box = state.last?.found ? state.last.box : null;
-  const cueText =
-    state.phase === 'arrived' ? state.cue?.words ?? 'Got it' : state.cue?.words ?? `Looking for ${target}`;
+  const near = state.cue?.near ?? null;
+  const direction = state.cue?.direction ?? null;
+  const cueText = state.cue?.words ?? `Looking for ${target}`;
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} onMagicTap={arrived ? () => start(target) : leave}>
       <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" animateShutter={false} />
 
-      {box && (
+      {box && !arrived && (
         <View
           pointerEvents="none"
           accessible={false}
-          style={[
-            styles.box,
-            { left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` },
-          ]}
+          style={[styles.box, { left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }]}
         />
       )}
 
-      <SafeAreaView style={styles.overlay} pointerEvents="box-none">
-        <View style={styles.panel}>
-          <Text style={styles.target} accessibilityRole="header">
-            Finding “{target}”
+      {/* the hot-and-cold glow */}
+      <View pointerEvents="none" accessible={false} style={[StyleSheet.absoluteFill, styles.glow, { borderWidth: GLOW[near ?? 'none'] }]} />
+
+      {arrived ? (
+        <SafeAreaView style={[StyleSheet.absoluteFill, styles.arrived]}>
+          <ScoutLogo size={140} />
+          <Text style={styles.gotIt} accessibilityRole="header">
+            Got it!
           </Text>
-          <Text style={styles.cue} accessibilityLiveRegion="polite" accessibilityLabel={cueText}>
+          <Text style={styles.arrivedWords} accessibilityLiveRegion="polite">
             {cueText}
           </Text>
-          <Text style={styles.meta} accessibilityLabel={metaLabel(state.secondsPerLook, state.last?.model, state.mock)}>
-            {state.secondsPerLook === null ? '…' : `${state.secondsPerLook.toFixed(1)} s per look`}
-            {state.last ? ` · ${state.last.model}` : ''}
-            {state.mock ? ' · demo data' : ''}
-          </Text>
-          {state.error && <Text style={styles.meta}>Trouble: {state.error}</Text>}
-        </View>
+          <Text style={styles.arrivedLabel}>{state.last?.label ?? target}</Text>
+          <View style={styles.actions}>
+            <StickerButton label="Again" tone="mist" onPress={() => start(target)} style={styles.flex} accessibilityLabel="Find it again" />
+            <StickerButton label="Done" onPress={leave} style={styles.flex} />
+          </View>
+        </SafeAreaView>
+      ) : (
+        <SafeAreaView style={styles.overlay} pointerEvents="box-none">
+          <View style={[styles.panel, hardShadow]}>
+            <Text style={styles.target} accessibilityRole="header">
+              Finding “{target}”
+            </Text>
+            <View style={styles.cueRow}>
+              {direction && (
+                <Text style={styles.arrow} accessible={false}>
+                  {ARROW[direction]}
+                </Text>
+              )}
+              <Text style={styles.cue} accessibilityLiveRegion="polite" accessibilityLabel={cueText}>
+                {cueText}
+              </Text>
+            </View>
+          </View>
 
-        <View style={styles.actions}>
-          {state.phase === 'arrived' && (
-            <Pressable style={styles.button} onPress={() => start(target)} accessibilityRole="button" accessibilityLabel="Find it again">
-              <Text style={styles.buttonText}>Again</Text>
-            </Pressable>
-          )}
-          <Pressable
-            style={[styles.button, styles.stop]}
-            onPress={() => {
-              stop();
-              router.back();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Stop guiding">
-            <Text style={[styles.buttonText, styles.stopText]}>Stop</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
+          <View style={styles.bottom}>
+            <View style={[styles.stat, hardShadow]} accessible accessibilityLabel={metaLabel(state.secondsPerLook, state.last?.model, state.mock)}>
+              <Text style={styles.statNumber}>{state.secondsPerLook === null ? '…' : state.secondsPerLook.toFixed(1)}</Text>
+              <Text style={styles.statLabel}>
+                sec per look{state.last ? ` · ${state.last.model}` : ''}
+                {state.mock ? ' · demo data' : ''}
+              </Text>
+              {state.error && <Text style={styles.statLabel}>Trouble: {state.error}</Text>}
+            </View>
+            <StickerButton label="Stop" onPress={leave} accessibilityLabel="Stop guiding" style={styles.stop} />
+          </View>
+        </SafeAreaView>
+      )}
     </View>
   );
 }
@@ -102,17 +128,32 @@ function metaLabel(seconds: number | null, model: string | undefined, mock: bool
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: pink.hot },
+  screen: { flex: 1, backgroundColor: pink.main },
   center: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 20 },
-  overlay: { flex: 1, justifyContent: 'space-between', padding: 16 },
-  panel: { backgroundColor: pink.hot, borderRadius: 28, padding: 20, gap: 6 },
-  target: { color: pink.white, fontSize: 18, fontWeight: '600', opacity: 0.9 },
-  cue: { color: pink.white, fontSize: 38, fontWeight: '800', textAlign: 'center' },
-  meta: { color: pink.white, fontSize: 15, opacity: 0.9, textAlign: 'center' },
-  box: { position: 'absolute', borderWidth: 5, borderColor: pink.hot, borderRadius: 14, backgroundColor: 'rgba(255,61,139,0.15)' },
-  actions: { flexDirection: 'row', gap: 12 },
-  button: { flex: 1, backgroundColor: pink.white, borderRadius: 999, paddingVertical: 22, alignItems: 'center' },
-  buttonText: { color: pink.hot, fontSize: 24, fontWeight: '800' },
-  stop: { backgroundColor: pink.deep },
-  stopText: { color: pink.white },
+  flex: { flex: 1 },
+  askText: { color: pink.ink, fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  glow: { borderColor: pink.main, borderRadius: 0 },
+  box: {
+    position: 'absolute',
+    borderWidth: 4,
+    borderColor: pink.main,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,186,255,0.18)',
+  },
+  overlay: { flex: 1, justifyContent: 'space-between', padding: 20 },
+  panel: { backgroundColor: pink.mist, borderRadius: 24, borderWidth: 2, borderColor: pink.ink, padding: 20, gap: 8 },
+  target: { color: pink.plum, fontSize: 15, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
+  cueRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  arrow: { color: pink.fuchsia, fontSize: 64, fontWeight: '900', lineHeight: 70 },
+  cue: { flex: 1, color: pink.ink, fontSize: 34, fontWeight: '900', letterSpacing: -0.5 },
+  bottom: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  stat: { flex: 1, backgroundColor: pink.mist, borderRadius: 24, borderWidth: 2, borderColor: pink.ink, paddingVertical: 12, paddingHorizontal: 16 },
+  statNumber: { color: pink.ink, fontSize: 44, fontWeight: '900', fontStyle: 'italic', letterSpacing: -1 },
+  statLabel: { color: pink.plum, fontSize: 13, fontWeight: '700' },
+  stop: { paddingHorizontal: 32 },
+  arrived: { backgroundColor: pink.main, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
+  gotIt: { color: pink.ink, fontSize: 72, fontWeight: '900', fontStyle: 'italic', letterSpacing: -2 },
+  arrivedWords: { color: pink.ink, fontSize: 26, fontWeight: '800', textAlign: 'center' },
+  arrivedLabel: { color: pink.plum, fontSize: 17, fontWeight: '600', textAlign: 'center', marginBottom: 16 },
+  actions: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' },
 });

@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ScoutLogo } from '@/components/scout-logo';
+import { StickerButton } from '@/components/sticker-button';
 import { pink } from '@/theme/colors';
 
-const QUICK_PICKS = ['water bottle', 'door', 'chair'];
+const QUICK_PICKS = ['water bottle', 'door', 'keys', 'chair'];
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -17,75 +19,78 @@ export default function HomeScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <Text style={styles.title} accessibilityRole="header">
-        Guide
-      </Text>
-      <Text style={styles.subtitle}>Say what you want to find. Your phone walks you there.</Text>
+    // Magic tap (two-finger double tap with VoiceOver) starts guiding from anywhere on the screen.
+    <View style={styles.screen} onMagicTap={() => go(target)}>
+      <SafeAreaView style={styles.inner}>
+        <View style={styles.brand}>
+          <ScoutLogo size={112} />
+          <Text style={styles.title} accessibilityRole="header">
+            Scout
+          </Text>
+          <Text style={styles.subtitle}>A guide dog in your pocket.</Text>
+        </View>
 
-      <Pressable
-        style={({ pressed }) => [styles.bigButton, pressed && styles.bigButtonPressed]}
-        onPress={() => go(target)}
-        accessibilityRole="button"
-        accessibilityLabel={`Hold to ask. Finds ${target}`}
-        accessibilityHint="Starts guiding you to the object">
-        <Text style={styles.bigButtonText}>Hold to ask</Text>
-        <Text style={styles.bigButtonTarget}>finds “{target}”</Text>
-      </Pressable>
+        <StickerButton
+          size="big"
+          label="Hold to ask"
+          onPress={() => go(target)}
+          accessibilityLabel={`Ask Scout. Finds ${target}`}
+          accessibilityHint="Scout walks you to it with vibration and voice">
+          <Text style={styles.bigButtonTarget}>finds “{target}”</Text>
+        </StickerButton>
 
-      <View style={styles.chips}>
-        {QUICK_PICKS.map((p) => (
-          <Pressable
-            key={p}
-            style={[styles.chip, p === target && styles.chipOn]}
-            onPress={() => setTarget(p)}
-            accessibilityRole="button"
-            accessibilityLabel={`Find ${p}`}
-            accessibilityState={{ selected: p === target }}>
-            <Text style={[styles.chipText, p === target && styles.chipTextOn]}>{p}</Text>
-          </Pressable>
-        ))}
-      </View>
+        <View style={styles.chips}>
+          {QUICK_PICKS.map((p) => {
+            const on = p === target;
+            return (
+              <Pressable
+                key={p}
+                style={[styles.chip, on && styles.chipOn]}
+                onPress={() => setTarget(p)}
+                accessibilityRole="button"
+                accessibilityLabel={`Find ${p}`}
+                accessibilityState={{ selected: on }}>
+                <Text style={[styles.chipText, on && styles.chipTextOn]}>{p}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
-      <TextInput
-        style={styles.input}
-        value={target}
-        onChangeText={setTarget}
-        onSubmitEditing={() => go(target)}
-        placeholder="or type anything"
-        placeholderTextColor={pink.deep}
-        returnKeyType="go"
-        accessibilityLabel="What to find"
-      />
-    </SafeAreaView>
+        <TextInput
+          style={styles.input}
+          value={target}
+          onChangeText={setTarget}
+          onSubmitEditing={() => go(target)}
+          placeholder="or type anything"
+          placeholderTextColor={pink.plum}
+          returnKeyType="go"
+          accessibilityLabel="What to find"
+        />
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: pink.hot, padding: 24, gap: 20, justifyContent: 'center' },
-  title: { color: pink.white, fontSize: 48, fontWeight: '800', textAlign: 'center' },
-  subtitle: { color: pink.white, fontSize: 18, textAlign: 'center', opacity: 0.95 },
-  bigButton: {
-    backgroundColor: pink.white,
-    borderRadius: 40,
-    paddingVertical: 64,
-    alignItems: 'center',
-    gap: 8,
-  },
-  bigButtonPressed: { backgroundColor: pink.soft },
-  bigButtonText: { color: pink.hot, fontSize: 40, fontWeight: '800' },
-  bigButtonTarget: { color: pink.deep, fontSize: 18 },
+  screen: { flex: 1, backgroundColor: pink.main },
+  inner: { flex: 1, paddingHorizontal: 24, gap: 24, justifyContent: 'center' },
+  brand: { alignItems: 'center', gap: 6 },
+  title: { color: pink.ink, fontSize: 64, fontWeight: '900', fontStyle: 'italic', letterSpacing: -2, marginTop: 8 },
+  subtitle: { color: pink.plum, fontSize: 18, fontWeight: '600' },
+  bigButtonTarget: { color: pink.petal, fontSize: 17, fontWeight: '600' },
   chips: { flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' },
-  chip: { backgroundColor: pink.soft, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12 },
-  chipOn: { backgroundColor: pink.white },
-  chipText: { color: pink.ink, fontSize: 17, fontWeight: '600' },
-  chipTextOn: { color: pink.hot },
+  chip: { backgroundColor: pink.petal, borderRadius: 999, borderWidth: 2, borderColor: pink.ink, paddingHorizontal: 16, paddingVertical: 10 },
+  chipOn: { backgroundColor: pink.ink },
+  chipText: { color: pink.ink, fontSize: 15, fontWeight: '700' },
+  chipTextOn: { color: pink.main },
   input: {
-    backgroundColor: pink.blush,
+    backgroundColor: pink.mist,
     borderRadius: 16,
+    borderWidth: 2,
+    borderColor: pink.ink,
     paddingHorizontal: 18,
     paddingVertical: 14,
-    fontSize: 18,
+    fontSize: 17,
     color: pink.ink,
   },
 });

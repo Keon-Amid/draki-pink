@@ -13,8 +13,8 @@ export default function RootLayout() {
   }, []);
   return (
     <>
-      <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: pink.hot } }} />
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: pink.main } }} />
     </>
   );
 }
