@@ -87,3 +87,20 @@ mostly price by location, not person), Call for me as the core (crowded).
 1. Yes to "Snap it" with the privacy chain and live Boat filing?
 2. Which first document type for the demo, and does anyone have a real one tonight?
 3. The real submission deadline?
+
+---
+
+# Round 3 (Dec 4, ~6:15 PM): Guide
+
+keon proposed **Guide** (the phone walks a blind person to anything); **edan said yes**. Draft spec: `SPEC.md`.
+
+Notes for keon from edan's session:
+- **Name the competitors before a judge does:** Seeing AI "Find My Things" (free; guides to arm's reach, but you teach
+  each object first), Google Lookout Find mode (fixed categories with direction and distance), Apple Magnifier
+  Detection Mode (built in: doors, people, furniture), Be My Eyes (describes, doesn't steer). Our edge: any object by
+  voice with no teaching, plus reading and looking up what it finds.
+- **Latency plan:** cues never react to a single frame; measure seconds per look per model on test photos first
+  (numbers from a run file), then decide the sealed `e2e` route vs the fastest route. On-device tracking between looks
+  is the upgrade if cloud-only feels jumpy.
+- **Pink:** have the line ready: high-contrast pink and white helps low-vision users.
+- **Native modules:** expo-camera, expo-haptics and expo-speech are in (e29b8b6), so the first dev build has them.
