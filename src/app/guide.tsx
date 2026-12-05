@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScoutLogo } from '@/components/scout-logo';
 import { StickerButton } from '@/components/sticker-button';
-import { FRAME_QUALITY } from '@/lib/feel';
+import { FRAME_QUALITY, PICTURE_SIZES } from '@/lib/feel';
 import type { Direction } from '@/lib/steer';
 import type { Nearness } from '@/lib/types';
 import type { LookResult } from '@/lib/types';
@@ -25,6 +25,12 @@ export default function GuideScreen() {
   const camera = useRef<CameraView>(null);
   const depthCam = useRef<ScoutDepthViewRef>(null);
   const [meters, setMeters] = useState<number | null>(null);
+  // Small photos upload fast; the model only needs ~512 px. Picked from what this phone's camera offers.
+  const [pictureSize, setPictureSize] = useState<string | undefined>(undefined);
+  const pickPictureSize = useCallback(async () => {
+    const sizes = (await camera.current?.getAvailablePictureSizesAsync().catch(() => [])) ?? [];
+    setPictureSize(PICTURE_SIZES.find((p) => sizes.includes(p)));
+  }, []);
 
   const capture = useCallback(async () => {
     // LiDAR iPhones with a build that has the ScoutDepth module: the ARKit camera gives frames and real distance.
@@ -76,7 +82,14 @@ export default function GuideScreen() {
       {depthAvailable ? (
         <ScoutDepthView ref={depthCam} style={StyleSheet.absoluteFill} />
       ) : (
-        <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" animateShutter={false} />
+        <CameraView
+          ref={camera}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          animateShutter={false}
+          pictureSize={pictureSize}
+          onCameraReady={pickPictureSize}
+        />
       )}
 
       {box && !arrived && (

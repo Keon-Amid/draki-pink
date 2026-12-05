@@ -1,13 +1,17 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScoutLogo } from '@/components/scout-logo';
 import { StickerButton } from '@/components/sticker-button';
+import { speak } from '@/lib/feedback';
+import { useVoiceAsk } from '@/lib/voice-ask';
 import { pink } from '@/theme/colors';
 
 const QUICK_PICKS = ['water bottle', 'door', 'keys', 'chair'];
+/** Shorter than this is a tap (use the picked target); longer is a hold (listen). */
+const HOLD_MS = 400;
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -16,6 +20,32 @@ export default function HomeScreen() {
   const go = (what: string) => {
     const t = what.trim();
     if (t) router.push({ pathname: '/guide', params: { target: t } });
+  };
+
+  // Hold to ask: a hold records your voice; a short tap uses the picked or typed target.
+  const voice = useVoiceAsk();
+  const pressedAt = useRef(0);
+  const onPressIn = () => {
+    pressedAt.current = Date.now();
+    void voice.begin();
+  };
+  const onPressOut = async () => {
+    if (Date.now() - pressedAt.current < HOLD_MS) {
+      await voice.cancel();
+      go(target);
+      return;
+    }
+    try {
+      const heard = await voice.finish();
+      if (heard.target) {
+        setTarget(heard.target);
+        go(heard.target);
+      } else {
+        speak(heard.text ? `I heard: ${heard.text}. Hold the button and say what to find.` : 'I did not hear anything. Hold the button and speak.');
+      }
+    } catch {
+      speak('Sorry, I could not hear that. Try again.');
+    }
   };
 
   return (
@@ -32,8 +62,10 @@ export default function HomeScreen() {
 
         <StickerButton
           size="big"
-          label="Hold to ask"
-          onPress={() => go(target)}
+          label={voice.listening ? 'Listening…' : voice.thinking ? 'One moment…' : 'Hold to ask'}
+          onPress={() => undefined}
+          onPressIn={onPressIn}
+          onPressOut={() => void onPressOut()}
           accessibilityLabel={`Ask Scout. Finds ${target}`}
           accessibilityHint="Scout walks you to it with vibration and voice">
           <Text style={styles.bigButtonTarget}>finds “{target}”</Text>

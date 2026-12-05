@@ -9,6 +9,9 @@ import { pink } from '@/theme/colors';
 type Props = {
   label: string;
   onPress: () => void;
+  /** Optional, for press-and-hold buttons (hold to ask). */
+  onPressIn?: () => void;
+  onPressOut?: () => void;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   tone?: 'ink' | 'mist';
@@ -17,10 +20,12 @@ type Props = {
   children?: ReactNode;
 };
 
-export function StickerButton({ label, onPress, accessibilityLabel, accessibilityHint, tone = 'ink', size = 'normal', style, children }: Props) {
+export function StickerButton({ label, onPress, onPressIn, onPressOut, accessibilityLabel, accessibilityHint, tone = 'ink', size = 'normal', style, children }: Props) {
   const ink = tone === 'ink';
   return (
     <Pressable
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       onPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress();

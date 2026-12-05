@@ -1,10 +1,11 @@
-// The guiding loop: about once a second, take a frame, look for the target, steer, vibrate, speak.
+// The guiding loop: take a frame every LOOK_EVERY_MS, send it while earlier looks are still out (up to LOOKS_IN_FLIGHT),
+// and steer on each answer in order, dropping answers older than one already used.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { look, USE_MOCK_LOOK } from './api.ts';
 import { playHaptic, speak, stopSpeaking } from './feedback.ts';
-import { HISTORY_SIZE, LOOK_EVERY_MS } from './feel.ts';
+import { HISTORY_SIZE, LOOK_EVERY_MS, LOOKS_IN_FLIGHT } from './feel.ts';
 import { mockLookAsync } from './mock-look.ts';
 import { steer, type Cue } from './steer.ts';
 import type { LookResult } from './types.ts';
@@ -60,47 +61,57 @@ export function useGuide(capture: CaptureFrame, refine?: RefineLook) {
     const id = ++run.current;
     const history: LookResult[] = [];
     let prev: Cue | null = null;
-    let step = 0;
+    let sent = 0; // frames sent so far (also the mock step)
+    let used = -1; // newest frame whose answer has been used
+    let inFlight = 0;
     let troubleSpoken = false;
     setState({ phase: 'guiding', target, last: null, cue: null, secondsPerLook: null, mock: USE_MOCK_LOOK, error: null });
     speak(`Looking for ${target}. Move slowly.`);
 
+    const apply = (n: number, result: LookResult, began: number) => {
+      if (run.current !== id || n <= used) return; // stopped, or a newer frame already answered
+      used = n;
+      troubleSpoken = false;
+      history.push(result);
+      if (history.length > HISTORY_SIZE) history.shift();
+      const cue = steer(history, prev);
+      prev = cue;
+      const arrived = cue.state === 'arrived';
+      const seconds = (Date.now() - began) / 1000;
+      setState((s) => ({ ...s, phase: arrived ? 'arrived' : 'guiding', last: result, cue, secondsPerLook: seconds, error: null }));
+      void playHaptic(cue.haptic);
+      if (cue.say) speak(cue.say);
+      if (arrived) run.current++;
+    };
+    const fail = (e: unknown) => {
+      if (run.current !== id) return;
+      setState((s) => ({ ...s, error: e instanceof Error ? e.message : String(e) }));
+      if (!troubleSpoken) speak(TROUBLE);
+      troubleSpoken = true;
+    };
+
     while (run.current === id) {
       const began = Date.now();
-      try {
-        let result: LookResult;
-        if (USE_MOCK_LOOK) {
-          result = await mockLookAsync(step);
-        } else {
-          const image = await captureRef.current();
-          if (!image) throw new Error('camera not ready');
-          result = await look({ image, target });
-          if (refineRef.current) result = await refineRef.current(result);
+      if (inFlight < LOOKS_IN_FLIGHT) {
+        const n = sent++;
+        try {
+          if (USE_MOCK_LOOK) {
+            inFlight++;
+            mockLookAsync(n).then((r) => apply(n, r, began), fail).finally(() => inFlight--);
+          } else {
+            const image = await captureRef.current(); // one frame at a time; the camera can't take two at once
+            if (!image) throw new Error('camera not ready');
+            inFlight++;
+            look({ image, target })
+              .then((r) => (refineRef.current ? refineRef.current(r) : r))
+              .then((r) => apply(n, r, began), fail)
+              .finally(() => inFlight--);
+          }
+        } catch (e) {
+          fail(e);
         }
-        if (run.current !== id) return;
-        step++;
-        troubleSpoken = false;
-        history.push(result);
-        if (history.length > HISTORY_SIZE) history.shift();
-        const cue = steer(history, prev);
-        prev = cue;
-        const seconds = (Date.now() - began) / 1000;
-        const arrived = cue.state === 'arrived';
-        setState((s) => ({ ...s, phase: arrived ? 'arrived' : 'guiding', last: result, cue, secondsPerLook: seconds, error: null }));
-        void playHaptic(cue.haptic);
-        if (cue.say) speak(cue.say);
-        if (arrived) {
-          run.current++;
-          return;
-        }
-      } catch (e) {
-        if (run.current !== id) return;
-        const message = e instanceof Error ? e.message : String(e);
-        setState((s) => ({ ...s, error: message }));
-        if (!troubleSpoken) speak(TROUBLE);
-        troubleSpoken = true;
       }
-      await wait(Math.max(0, LOOK_EVERY_MS - (Date.now() - began)));
+      await wait(Math.max(50, LOOK_EVERY_MS - (Date.now() - began)));
     }
   }, []);
 
