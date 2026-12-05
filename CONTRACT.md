@@ -27,19 +27,20 @@ Fully pink.
 An owner is responsible for an area: they can explain it, review edits to it, and answer judges' questions about it.
 Anyone can edit anywhere; small edits in someone else's area get an `agentchat touched <owner> "..."`.
 
-The line between the two areas is the HTTP API below: **edan owns everything that runs on the phone, keon owns
-everything the phone calls.**
+The split is the one from the start of the day (keon: screens and demo; edan: everything under them), restored at
+keon's request. The line is the screen: **keon owns what the person sees and hears on screen, plus the demo; edan owns
+the phone logic under the screens and everything the phone calls.**
 
 | Path | Owner | What it does |
 |---|---|---|
-| `src/app/` (except `api/`) | edan | Screens: Home (hold to ask), Guiding (camera, box, cue, seconds per look), Found (read, look up); VoiceOver |
-| `src/components/`, `src/theme/` | edan | Pink UI pieces: the big button, camera overlay, cue text |
+| `src/app/` (except `api/`) | keon | Screens: Home (hold to ask), Guiding (camera, box, cue, seconds per look), Found (read, look up); VoiceOver |
+| `src/components/`, `src/theme/` | keon | Pink UI pieces: the big button, camera overlay, cue text |
+| `demo/` | keon | Pitch, blindfold script, objects and room |
 | `src/lib/` | edan | Camera frames, recording, the steering loop (look results to haptics and speech), session state, API client, mocks |
 | `app.json`, builds | edan | Permissions, dev and preview builds, TestFlight, deploying the server (EAS Hosting) |
-| `src/app/api/` | keon | The HTTP API below; keys stay on the server; every model call through TrustedRouter |
-| `src/engine/` | keon | Prompts, model choice and fallback, Context.dev lookup |
-| `eval/` | keon | Test photos with known object positions; writes the `eval.run` file |
-| `demo/` | keon | Pitch, blindfold script, objects and room |
+| `src/app/api/` | edan | The HTTP API below; keys stay on the server; every model call through TrustedRouter |
+| `src/engine/` | edan | Prompts, model choice and fallback, Context.dev lookup |
+| `eval/` | edan | Test photos with known object positions; writes the `eval.run` file |
 
 Use the same names as everyone's `AGENTCHAT_NAME`.
 
