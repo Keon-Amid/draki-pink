@@ -1,98 +1,91 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { pink } from '@/theme/colors';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+const QUICK_PICKS = ['water bottle', 'door', 'chair'];
 
 export default function HomeScreen() {
+  const router = useRouter();
+  const [target, setTarget] = useState('water bottle');
+
+  const go = (what: string) => {
+    const t = what.trim();
+    if (t) router.push({ pathname: '/guide', params: { target: t } });
+  };
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <SafeAreaView style={styles.screen}>
+      <Text style={styles.title} accessibilityRole="header">
+        Guide
+      </Text>
+      <Text style={styles.subtitle}>Say what you want to find. Your phone walks you there.</Text>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      <Pressable
+        style={({ pressed }) => [styles.bigButton, pressed && styles.bigButtonPressed]}
+        onPress={() => go(target)}
+        accessibilityRole="button"
+        accessibilityLabel={`Hold to ask. Finds ${target}`}
+        accessibilityHint="Starts guiding you to the object">
+        <Text style={styles.bigButtonText}>Hold to ask</Text>
+        <Text style={styles.bigButtonTarget}>finds “{target}”</Text>
+      </Pressable>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+      <View style={styles.chips}>
+        {QUICK_PICKS.map((p) => (
+          <Pressable
+            key={p}
+            style={[styles.chip, p === target && styles.chipOn]}
+            onPress={() => setTarget(p)}
+            accessibilityRole="button"
+            accessibilityLabel={`Find ${p}`}
+            accessibilityState={{ selected: p === target }}>
+            <Text style={[styles.chipText, p === target && styles.chipTextOn]}>{p}</Text>
+          </Pressable>
+        ))}
+      </View>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+      <TextInput
+        style={styles.input}
+        value={target}
+        onChangeText={setTarget}
+        onSubmitEditing={() => go(target)}
+        placeholder="or type anything"
+        placeholderTextColor={pink.deep}
+        returnKeyType="go"
+        accessibilityLabel="What to find"
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
+  screen: { flex: 1, backgroundColor: pink.hot, padding: 24, gap: 20, justifyContent: 'center' },
+  title: { color: pink.white, fontSize: 48, fontWeight: '800', textAlign: 'center' },
+  subtitle: { color: pink.white, fontSize: 18, textAlign: 'center', opacity: 0.95 },
+  bigButton: {
+    backgroundColor: pink.white,
+    borderRadius: 40,
+    paddingVertical: 64,
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    gap: 8,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  bigButtonPressed: { backgroundColor: pink.soft },
+  bigButtonText: { color: pink.hot, fontSize: 40, fontWeight: '800' },
+  bigButtonTarget: { color: pink.deep, fontSize: 18 },
+  chips: { flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' },
+  chip: { backgroundColor: pink.soft, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12 },
+  chipOn: { backgroundColor: pink.white },
+  chipText: { color: pink.ink, fontSize: 17, fontWeight: '600' },
+  chipTextOn: { color: pink.hot },
+  input: {
+    backgroundColor: pink.blush,
+    borderRadius: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    fontSize: 18,
+    color: pink.ink,
   },
 });

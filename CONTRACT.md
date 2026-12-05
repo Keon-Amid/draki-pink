@@ -87,9 +87,10 @@ within reach), so screens and the steering feel don't wait for the server.
 
 ## Check
 
-Before pushing: `agentchat facts --check` (each interface's `Check:` line) and `npx expo-doctor`.
-Known: plain `npx tsc --noEmit` fails today in the Expo starter's own files (`src/constants/theme.ts`,
-`src/components/`); fix it when those files are replaced.
+Before pushing: `agentchat facts --check` (each interface's `Check:` line), `npx tsc --noEmit` (green since the
+starter files were removed), `node --test src/lib/*.test.ts` (steering rules) and `npx expo-doctor`.
+`npx expo lint` passes but installs eslint into package.json on first run; that dependency isn't added yet (ask the
+humans).
 
 ## Git
 
