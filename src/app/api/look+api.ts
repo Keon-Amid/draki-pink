@@ -26,6 +26,8 @@ async function ask(base: string, model: string, key: string, image: string, targ
       max_completion_tokens: 400,
       reasoning_effort: 'none',
       response_format: { type: 'json_object' },
+      // TrustedRouter only: run on our own OpenAI key (BYOK), not prepaid credits (the workspace has none).
+      ...(base === ROUTER ? { provider: { usage: process.env.LOOK_ROUTER_USAGE ?? 'byok' } } : {}),
       messages: [
         {
           role: 'user',
