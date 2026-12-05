@@ -21,6 +21,9 @@ import { pink } from '@/theme/colors';
 
 import { ScoutDepthView, depthAvailable, metersToNearness, metersToSteps, type ScoutDepthViewRef } from '../../modules/scout-depth';
 
+/** The motion lock can be left out of a build with EXPO_PUBLIC_MOTION_LOCK=0 (it then steers by model answers alone). */
+const MOTION_LOCK = process.env.EXPO_PUBLIC_MOTION_LOCK !== '0';
+
 /** Hot and cold: the closer you get, the thicker the pink glow around the camera. Pink means "warmer". */
 const GLOW: Record<Nearness | 'none', number> = { none: 0, far: 10, mid: 20, near: 34, reach: 54 };
 const ARROW: Record<Direction, SFSymbol> = {
@@ -127,7 +130,7 @@ export default function GuideScreen() {
     return trackedLook(lock.current, h, Date.now(), obstacleRun.current >= 2 ? lastObstacle.current : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { state, start, stop } = useGuide(capture, refine, () => detail.current, track);
+  const { state, start, stop } = useGuide(capture, refine, () => detail.current, MOTION_LOCK ? track : undefined);
   const closeNow = state.cue?.state === 'guide' || state.cue?.state === 'arrived' ? state.cue.near === 'near' || state.cue.near === 'reach' : false;
   useEffect(() => {
     detail.current = closeNow ? 'low' : 'high';
