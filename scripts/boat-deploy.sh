@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts Scout's memory (boat/memory_server.py) on a Boat computer and points the app at it.
+# Puts Scout's memory (boat/memory_server.py) on a Boat computer and prints how to point the server at it.
 # Needs BOAT_API_KEY (a boat_... key) in the environment or in .env.local. Never commit the key.
 # Usage: scripts/boat-deploy.sh            (private URL with a token, kept in .env.local)
 #        PUBLIC=1 scripts/boat-deploy.sh   (public URL, if the token URL gives trouble)
@@ -43,7 +43,12 @@ echo "    health: $HEALTH"
 echo "$HEALTH" | jq -e '.ok' >/dev/null 2>&1 || { echo "the server did not answer; sandbox $ID is still there"; exit 1; }
 
 touch .env.local
-grep -vE '^(EXPO_PUBLIC_MEMORY_URL|BOAT_SANDBOX_ID)=' .env.local > .env.local.tmp || true
-{ cat .env.local.tmp; echo "EXPO_PUBLIC_MEMORY_URL=$URL"; echo "BOAT_SANDBOX_ID=$ID"; } > .env.local
+grep -vE '^(BOAT_MEMORY_URL|EXPO_PUBLIC_MEMORY_URL|BOAT_SANDBOX_ID)=' .env.local > .env.local.tmp || true
+{ cat .env.local.tmp; echo "BOAT_MEMORY_URL=$URL"; echo "BOAT_SANDBOX_ID=$ID"; } > .env.local
 rm -f .env.local.tmp
-echo "Done. Scout's memory is live on Boat (sandbox $ID). EXPO_PUBLIC_MEMORY_URL is in .env.local; restart Expo to pick it up."
+echo
+echo "Done. Scout's memory is live on Boat (sandbox $ID)."
+echo "BOAT_MEMORY_URL is in .env.local (the local server uses it after a restart)."
+echo "To turn it on for the real app: give that URL to whoever deploys the server (Edan). They set BOAT_MEMORY_URL"
+echo "in the server's environment and redeploy."
+echo "No new app build is needed: the app already asks /api/memory."

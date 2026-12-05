@@ -11,6 +11,8 @@ export type LookRequest = {
   /** look.result@3: how closely the model looks. "high" sees small or far things (a bottle across a room is ~20 px
    * tall at "low"); "low" is quicker once the thing is close. Optional: the server uses "high" when it's missing. */
   detail?: LookDetail;
+  /** Testing and tuning only (the app doesn't send it): answer with this model alone, if the server allows it. */
+  model?: string;
 };
 
 export type LookDetail = "low" | "high";
