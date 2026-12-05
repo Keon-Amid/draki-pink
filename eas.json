@@ -7,16 +7,33 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "ios": { "resourceClass": "m-medium" }
+      "ios": {
+        "resourceClass": "m-medium"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_MOCK_LOOK": "0",
+        "EXPO_PUBLIC_API_URL": "https://draki-pink.expo.app"
+      }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_MOCK_LOOK": "0",
+        "EXPO_PUBLIC_API_URL": "https://draki-pink.expo.app"
+      },
+      "environment": "production"
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "appleTeamId": "G4UUQMX9FW",
+        "appName": "Scout Pink Guide",
+        "language": "en-US"
+      }
+    }
   }
 }
