@@ -52,8 +52,12 @@ test('a doubtful sighting counts as not seen', () => {
 });
 
 test('an obstacle is read even when the target is not found; junk obstacles are dropped', () => {
-  const r = parseLook('{"found": false, "obstacle": {"what": "chair", "side": "left"}}', 'm', 1);
-  assert.deepEqual(r.obstacle, { what: 'chair', side: 'left' });
+  const r = parseLook('{"found": false, "obstacle": {"what": "chair", "side": "center"}}', 'm', 1);
+  assert.deepEqual(r.obstacle, { what: 'chair', side: 'center' });
+  // Only straight ahead counts, and nothing once the target is close.
+  assert.equal(parseLook('{"found": false, "obstacle": {"what": "chair", "side": "left"}}', 'm', 1).obstacle, null);
+  const close = '{"found": true, "side": "center", "box": {"x": 0.4, "y": 0.4, "w": 0.2, "h": 0.2}, "near": "reach", "confidence": 0.9, "obstacle": {"what": "table", "side": "center"}}';
+  assert.equal(parseLook(close, 'm', 1).obstacle, null);
   assert.equal(parseLook('{"found": false, "obstacle": {"what": "", "side": "left"}}', 'm', 1).obstacle, null);
   assert.equal(parseLook('{"found": false, "obstacle": "yes"}', 'm', 1).obstacle, null);
   assert.equal(parseLook('{"found": false, "obstacle": {"what": "bag", "side": "up"}}', 'm', 1).obstacle?.side, 'center');

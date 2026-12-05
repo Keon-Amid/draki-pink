@@ -17,10 +17,10 @@ export function lookPrompt(target: string): string {
     ' "confidence": 0-1,',
     ' "label": short description of what you see, e.g. "blue water bottle on the table",',
     ' "obstacle": null or {"what": one or two words, "side": "left" | "center" | "right"}}',
-    `obstacle: something on the floor in their walking path within about 2 steps that they would bump into or trip on`,
-    `(chair, box, bag, table, person, closed door, wall right in front), or a change in the floor: steps or stairs going up or`,
-    `down, a curb, a ledge or a drop. Name it plainly ("stairs down", "step up", "ledge"). Not "${target}" itself, not what it sits on, not`,
-    'things off to the sides or far away. When unsure, null.',
+    `obstacle: ONLY something directly ahead, within one step, that they would walk into or fall down: a chair, box or`,
+    `person right in front, a closed door or wall right in front, or stairs, a curb or a drop right ahead. Name it plainly`,
+    `("chair", "stairs down"). Never "${target}" itself, what it sits on, small things on the floor, or anything to the side`,
+    `or more than one step away. Most frames have no obstacle: when in any doubt, null.`,
     'If it is not visible: same JSON with "found": false, "side": null, "box": null, "near": null, and "label": what is in view.',
   ].join('\n');
 }
@@ -72,7 +72,9 @@ export function parseLook(raw: string, model: string, ms: number): LookResult {
 
   const label = typeof j.label === 'string' ? j.label.slice(0, 120) : '';
   const confidence = clamp01(j.confidence, 0.5);
-  const obstacle = parseObstacle(j.obstacle);
+  // Only what is straight ahead counts: side things made too many false warnings in testing.
+  const parsed = parseObstacle(j.obstacle);
+  let obstacle = parsed?.side === 'center' ? parsed : null;
   if (j.found !== true || confidence < MIN_CONFIDENCE) return { found: false, box: null, near: null, confidence, label, model, ms, obstacle };
 
   let near: Nearness = NEARS.includes(j.near as Nearness) ? (j.near as Nearness) : 'mid';
@@ -96,5 +98,7 @@ export function parseLook(raw: string, model: string, ms: number): LookResult {
   // Geometry beats the model's guess at distance when the whole object is in view.
   const m = typeof j.size_m === 'number' ? metersFrom(j.size_m, box) : null;
   if (m !== null) near = nearnessFor(m);
+  // Close to the target, whatever is around it is where they're going: no warnings then.
+  if (near === 'near' || near === 'reach') obstacle = null;
   return { found: true, box, near, confidence, label, model, ms, obstacle };
 }
