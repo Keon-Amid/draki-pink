@@ -23,7 +23,7 @@ export default function HomeScreen() {
     <View style={styles.screen} onMagicTap={() => go(target)}>
       <SafeAreaView style={styles.inner}>
         <View style={styles.brand}>
-          <ScoutLogo size={112} />
+          <ScoutLogo size={104} />
           <Text style={styles.title} accessibilityRole="header">
             Scout
           </Text>
@@ -75,19 +75,17 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: pink.main },
   inner: { flex: 1, paddingHorizontal: 24, gap: 24, justifyContent: 'center' },
   brand: { alignItems: 'center', gap: 6 },
-  title: { color: pink.ink, fontSize: 64, fontWeight: '900', fontStyle: 'italic', letterSpacing: -2, marginTop: 8 },
-  subtitle: { color: pink.plum, fontSize: 18, fontWeight: '600' },
-  bigButtonTarget: { color: pink.petal, fontSize: 17, fontWeight: '600' },
+  title: { color: pink.ink, fontSize: 52, fontWeight: '800', letterSpacing: -1.5, marginTop: 12 },
+  subtitle: { color: pink.plum, fontSize: 17, fontWeight: '500' },
+  bigButtonTarget: { color: pink.main, fontSize: 16, fontWeight: '500' },
   chips: { flexDirection: 'row', justifyContent: 'center', gap: 10, flexWrap: 'wrap' },
-  chip: { backgroundColor: pink.petal, borderRadius: 999, borderWidth: 2, borderColor: pink.ink, paddingHorizontal: 16, paddingVertical: 10 },
+  chip: { backgroundColor: pink.petal, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
   chipOn: { backgroundColor: pink.ink },
-  chipText: { color: pink.ink, fontSize: 15, fontWeight: '700' },
+  chipText: { color: pink.ink, fontSize: 15, fontWeight: '600' },
   chipTextOn: { color: pink.main },
   input: {
     backgroundColor: pink.mist,
     borderRadius: 16,
-    borderWidth: 2,
-    borderColor: pink.ink,
     paddingHorizontal: 18,
     paddingVertical: 14,
     fontSize: 17,

@@ -10,7 +10,7 @@ import { FRAME_QUALITY } from '@/lib/feel';
 import type { Direction } from '@/lib/steer';
 import type { Nearness } from '@/lib/types';
 import { useGuide } from '@/lib/use-guide';
-import { hardShadow, pink } from '@/theme/colors';
+import { pink } from '@/theme/colors';
 
 /** Hot and cold: the closer you get, the thicker the pink glow around the camera. Pink means "warmer". */
 const GLOW: Record<Nearness | 'none', number> = { none: 6, far: 12, mid: 22, near: 38, reach: 60 };
@@ -74,7 +74,7 @@ export default function GuideScreen() {
 
       {arrived ? (
         <SafeAreaView style={[StyleSheet.absoluteFill, styles.arrived]}>
-          <ScoutLogo size={140} />
+          <ScoutLogo size={128} />
           <Text style={styles.gotIt} accessibilityRole="header">
             Got it!
           </Text>
@@ -89,7 +89,7 @@ export default function GuideScreen() {
         </SafeAreaView>
       ) : (
         <SafeAreaView style={styles.overlay} pointerEvents="box-none">
-          <View style={[styles.panel, hardShadow]}>
+          <View style={styles.panel}>
             <Text style={styles.target} accessibilityRole="header">
               Finding “{target}”
             </Text>
@@ -106,7 +106,7 @@ export default function GuideScreen() {
           </View>
 
           <View style={styles.bottom}>
-            <View style={[styles.stat, hardShadow]} accessible accessibilityLabel={metaLabel(state.secondsPerLook, state.last?.model, state.mock)}>
+            <View style={styles.stat} accessible accessibilityLabel={metaLabel(state.secondsPerLook, state.last?.model, state.mock)}>
               <Text style={styles.statNumber}>{state.secondsPerLook === null ? '…' : state.secondsPerLook.toFixed(1)}</Text>
               <Text style={styles.statLabel}>
                 sec per look{state.last ? ` · ${state.last.model}` : ''}
@@ -141,18 +141,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,186,255,0.18)',
   },
   overlay: { flex: 1, justifyContent: 'space-between', padding: 20 },
-  panel: { backgroundColor: pink.mist, borderRadius: 24, borderWidth: 2, borderColor: pink.ink, padding: 20, gap: 8 },
-  target: { color: pink.plum, fontSize: 15, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1 },
+  panel: { backgroundColor: pink.mist, borderRadius: 28, padding: 20, gap: 6 },
+  target: { color: pink.plum, fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1.2 },
   cueRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  arrow: { color: pink.fuchsia, fontSize: 64, fontWeight: '900', lineHeight: 70 },
-  cue: { flex: 1, color: pink.ink, fontSize: 34, fontWeight: '900', letterSpacing: -0.5 },
+  arrow: { color: pink.fuchsia, fontSize: 56, fontWeight: '700', lineHeight: 62 },
+  cue: { flex: 1, color: pink.ink, fontSize: 32, fontWeight: '800', letterSpacing: -0.8 },
   bottom: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-  stat: { flex: 1, backgroundColor: pink.mist, borderRadius: 24, borderWidth: 2, borderColor: pink.ink, paddingVertical: 12, paddingHorizontal: 16 },
-  statNumber: { color: pink.ink, fontSize: 44, fontWeight: '900', fontStyle: 'italic', letterSpacing: -1 },
-  statLabel: { color: pink.plum, fontSize: 13, fontWeight: '700' },
+  stat: { flex: 1, backgroundColor: pink.mist, borderRadius: 28, paddingVertical: 12, paddingHorizontal: 18 },
+  statNumber: { color: pink.ink, fontSize: 40, fontWeight: '800', letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
+  statLabel: { color: pink.plum, fontSize: 13, fontWeight: '600' },
   stop: { paddingHorizontal: 32 },
   arrived: { backgroundColor: pink.main, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  gotIt: { color: pink.ink, fontSize: 72, fontWeight: '900', fontStyle: 'italic', letterSpacing: -2 },
+  gotIt: { color: pink.ink, fontSize: 60, fontWeight: '800', letterSpacing: -2 },
   arrivedWords: { color: pink.ink, fontSize: 26, fontWeight: '800', textAlign: 'center' },
   arrivedLabel: { color: pink.plum, fontSize: 17, fontWeight: '600', textAlign: 'center', marginBottom: 16 },
   actions: { flexDirection: 'row', gap: 12, alignSelf: 'stretch' },
